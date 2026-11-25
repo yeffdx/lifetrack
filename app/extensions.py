@@ -10,19 +10,28 @@ class Base(DeclarativeBase):
 class Database:
     """Small SQLAlchemy integration, kept independent of Flask extensions."""
 
-    engine = None
-    session = scoped_session(sessionmaker(expire_on_commit=False))
+    @property
+    def engine(self):
+        return current_app.extensions["lifetrack_db"]["engine"]
+
+    @property
+    def session(self):
+        return current_app.extensions["lifetrack_db"]["session"]
 
     def init_app(self, app):
-        self.engine = create_engine(
+        engine = create_engine(
             app.config["DATABASE_URL"],
             echo=app.config["SQL_ECHO"],
-            connect_args={"check_same_thread": False} if app.config["DATABASE_URL"].startswith("sqlite") else {},
+            connect_args=(
+                {"check_same_thread": False}
+                if app.config["DATABASE_URL"].startswith("sqlite") else {}
+            ),
         )
         if app.config["DATABASE_URL"].startswith("sqlite"):
-            event.listen(self.engine, "connect", self._enable_sqlite_foreign_keys)
-        self.session.configure(bind=self.engine)
-        app.teardown_appcontext(lambda _exception: self.session.remove())
+            event.listen(engine, "connect", self._enable_sqlite_foreign_keys)
+        sessions = scoped_session(sessionmaker(bind=engine, expire_on_commit=False))
+        app.extensions["lifetrack_db"] = {"engine": engine, "session": sessions}
+        app.teardown_appcontext(lambda _exception: sessions.remove())
 
     @staticmethod
     def _enable_sqlite_foreign_keys(dbapi_connection, _connection_record):
@@ -30,8 +39,8 @@ class Database:
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.close()
 
-    def create_all(self):
-        Base.metadata.create_all(self.engine)
+    def create_all(self, bind=None):
+        Base.metadata.create_all(bind if bind is not None else self.engine)
 
 
 db = Database()

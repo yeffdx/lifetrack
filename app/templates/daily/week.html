@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+{% block title %}Mi semana · LifeTrack{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div>
+    <p class="eyebrow">Mi semana</p>
+    <h1>Lo que has registrado</h1>
+    <p class="text-muted mb-0">
+      Del {{ summary.start.strftime('%d/%m') }} al {{ summary.end.strftime('%d/%m/%Y') }} ·
+      {{ 'Semana en curso' if summary.end >= today else 'Semana terminada' }}
+    </p>
+  </div>
+  <a class="btn btn-outline-secondary" href="{{ url_for('analysis.index') }}">Ver gráficos</a>
+</section>
+<nav class="period-nav" aria-label="Cambiar semana">
+  <a class="btn btn-outline-secondary" href="{{ url_for('daily.week', day=previous) }}">Anterior</a>
+  <a href="{{ url_for('daily.week') }}">Esta semana</a>
+  {% if following <= today %}
+    <a class="btn btn-outline-secondary" href="{{ url_for('daily.week', day=following) }}">Siguiente</a>
+  {% endif %}
+</nav>
+{% if summary.total %}
+<section class="metric-grid week-metrics mt-4" aria-label="Revisiones de la semana">
+  <article><p>Realizadas</p><strong>{{ summary.counts.get('performed', 0) }}</strong></article>
+  <article><p>No realizadas</p><strong>{{ summary.counts.get('skipped', 0) }}</strong></article>
+  <article><p>Fechas propuestas</p><strong>{{ summary.counts.get('rescheduled', 0) }}</strong></article>
+  <article><p>Revisiones</p><strong>{{ summary.total }}</strong><small>Última versión por actividad y día</small></article>
+</section>
+{% else %}
+<div class="notice mt-4">
+  <h2>Todavía no hay revisiones en esta semana</h2>
+  <p>Empieza por tu checklist. Los días sin registro no se cuentan como incumplidos en esta vista.</p>
+  <a href="{{ url_for('daily.today') }}">Ir a Hoy</a>
+</div>
+{% endif %}
+<div class="week-layout mt-4">
+  <section class="surface">
+    <h2>Día por día</h2>
+    <ul class="week-days">
+      {% for day in summary.days %}
+      <li>
+        <div class="week-day-content">
+          <strong>{{ day.date.strftime('%d/%m') }}</strong>
+          <span>
+            {{ day.records|length }} {{ 'revisión' if day.records|length == 1 else 'revisiones' }}
+            {% if not day.records %} · {{ 'Aún no llega' if day.date > today else 'Sin registros' }}{% endif %}
+          </span>
+          {% if day.records %}
+          <details class="review-details">
+            <summary>Ver registros</summary>
+            <ul class="history-list">
+              {% for entry in day.records %}
+              <li>
+                <strong>{{ entry.title }}</strong><span>{{ statuses[entry.status] }}</span>
+                {% if entry.reason %}<p>{{ reasons[entry.reason] }}</p>{% endif %}
+                {% if entry.note %}<p>{{ entry.note }}</p>{% endif %}
+                {% if entry.proposed_date %}<p>Fecha propuesta: {{ entry.proposed_date }}</p>{% endif %}
+              </li>
+              {% endfor %}
+            </ul>
+          </details>
+          {% endif %}
+        </div>
+        {% if day.date <= today %}
+          <a href="{{ url_for('daily.today', day=day.date) }}">Revisar</a>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  <section class="surface">
+    <h2>Motivos y tiempos</h2>
+    {% if summary.reasons %}
+    <ul class="plain-list">
+      {% for reason, count in summary.reasons.items() %}
+      <li>{{ reasons[reason] }}<strong>{{ count }}</strong></li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="text-muted mt-3">Aún no registraste motivos.</p>{% endif %}
+    {% if summary.paired %}
+    <p class="mt-4">
+      Diferencia entre tiempo real y previsto:
+      <strong>{{ '%+d'|format(summary.time_difference) }} min</strong>, en {{ summary.paired }}
+      {{ 'revisión' if summary.paired == 1 else 'revisiones' }} con ambos tiempos.
+    </p>
+    {% else %}
+    <p class="text-muted mt-4">Para comparar tiempos, registra minutos previstos y reales en una actividad.</p>
+    {% endif %}
+    <p class="field-hint">Solo se cuentan tus respuestas. Estas cifras no explican por sí solas por qué ocurrió un cambio.</p>
+  </section>
+</div>
+<section class="notice mt-4">
+  <h2>Próximos ajustes</h2>
+  <p class="mb-0">Por ahora puedes revisar tus registros y ajustar tu rutina. Las propuestas de horarios aparecerán cuando esté conectado el análisis de planificación.</p>
+  <a class="d-inline-block mt-2" href="{{ url_for('daily.routine') }}">Editar mi rutina</a>
+</section>
+{% endblock %}

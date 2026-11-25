@@ -2,6 +2,7 @@ from datetime import date
 
 from app.extensions import db
 from app.models import Goal, GoalUpdate
+from app.security import assert_owner, current_user_id
 from .validation import ValidationError, optional_date, required_text
 
 
@@ -20,6 +21,7 @@ class GoalService:
         if initial == target:
             raise ValidationError("El valor objetivo debe ser distinto del inicial.")
         goal = Goal(
+            user_id=current_user_id(),
             title=required_text(data.get("title"), "El título", 160),
             unit=required_text(data.get("unit"), "La unidad", 40),
             initial_value=initial, current_value=initial, target_value=target,
@@ -34,6 +36,7 @@ class GoalService:
 
     @staticmethod
     def update_progress(goal: Goal, value: str | float, recorded_at: str | None = None) -> Goal:
+        assert_owner(goal)
         number = GoalService._number(value, "El progreso")
         recorded = optional_date(recorded_at, "La fecha de actualización") or date.today()
         if recorded < goal.start_date:
@@ -47,5 +50,6 @@ class GoalService:
 
     @staticmethod
     def delete(goal: Goal) -> None:
+        assert_owner(goal)
         db.session.delete(goal)
         db.session.commit()

@@ -97,7 +97,7 @@
   <section class="surface p-0 overflow-hidden">
     {% if tasks %}
       <div class="table-responsive">
-        <table class="table align-middle mb-0">
+        <table class="table align-middle mb-0 tasks-table" role="table">
           <thead>
             <tr>
               <th>Tarea</th>
@@ -110,9 +110,9 @@
 
           <tbody>
             {% for task in tasks %}
-              <tr>
+              <tr role="row">
                 <!-- Título y descripción -->
-                <td>
+                <td data-label="Tarea" role="cell">
                   <strong>{{ task.title }}</strong>
                   {% if task.description %}
                     <small class="d-block text-muted">{{ task.description }}</small>
@@ -120,14 +120,14 @@
                 </td>
 
                 <!-- Prioridad -->
-                <td>
+                <td data-label="Prioridad" role="cell">
                   <span class="priority {{ task.priority }}">
                     {{ {'high': 'Alta', 'medium': 'Media', 'low': 'Baja'}[task.priority] }}
                   </span>
                 </td>
 
                 <!-- Fecha de vencimiento -->
-                <td>
+                <td data-label="Vencimiento" role="cell">
                   {{ task.due_date or '—' }}
                   {% if task.is_overdue %}
                     <small class="d-block text-danger">Vencida</small>
@@ -135,14 +135,14 @@
                 </td>
 
                 <!-- Estado -->
-                <td>
+                <td data-label="Estado" role="cell">
                   <span class="status {{ task.status }}">
                     {{ 'Completada' if task.status == 'completed' else 'Pendiente' }}
                   </span>
                 </td>
 
                 <!-- Acciones de fila -->
-                <td class="text-end action-row">
+                <td class="text-end action-row" data-label="Acciones" role="cell">
                   <form method="post" action="{{ url_for('tasks.toggle', task_id=task.id) }}">
                     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                     <button class="btn btn-sm btn-outline-success">

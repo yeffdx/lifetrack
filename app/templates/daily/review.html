@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% block title %}Revisar actividad · LifeTrack{% endblock %}
+{% block content %}
+{% set previous = item.review %}
+{% macro value(name, fallback='') -%}
+  {%- set current = values.get(name, fallback) if values is not none else (previous|attr(name) if previous else fallback) -%}
+  {{- current if current is not none else '' -}}
+{%- endmacro %}
+<section class="narrow mx-auto">
+  <a href="{{ url_for('daily.today', day=day) }}">Volver a la checklist</a>
+  <div class="page-heading mt-3"><div><p class="eyebrow">{{ day.strftime('%d/%m/%Y') }}</p><h1>{{ item.title }}</h1></div></div>
+  {% include 'daily/_errors.html' %}
+  <form method="post" class="surface" data-review-form data-submit-feedback>
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="revision" value="{{ previous.revision if previous else 0 }}">
+    <label class="form-label" for="status">¿Cómo terminó esta actividad?</label>
+    <select class="form-select" name="status" id="status" required data-review-status>
+      <option value="">Elige una opción</option>{% for code, label in statuses.items() %}<option value="{{ code }}" {% if value('status') == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <div data-reason-fields class="mt-3">
+      <label class="form-label" for="reason">Motivo si no se realizó o se reprograma</label>
+      <select class="form-select" name="reason" id="reason"><option value="">Seleccionar motivo</option>{% for code, label in reasons.items() %}<option value="{{ code }}" {% if value('reason') == code %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    </div>
+    <div data-reschedule-fields class="mt-3"><label class="form-label" for="proposed_date">Nueva fecha propuesta</label><input class="form-control" id="proposed_date" name="proposed_date" type="date" min="{{ (day + day.resolution).isoformat() }}" value="{{ value('proposed_date') }}"><p class="field-hint">Se guarda la propuesta. El vencimiento original no cambia automáticamente.</p></div>
+    <details class="review-details mt-4" {% if previous or values %}open{% endif %}>
+      <summary>Tiempo y detalles opcionales</summary>
+      <div class="row g-3 mt-1"><div class="col-sm-6"><label class="form-label" for="planned_minutes">Minutos que habías previsto</label><input class="form-control" id="planned_minutes" name="planned_minutes" type="number" inputmode="numeric" min="0" max="1440" value="{{ value('planned_minutes') }}"></div><div class="col-sm-6"><label class="form-label" for="actual_minutes">Minutos reales</label><input class="form-control" id="actual_minutes" name="actual_minutes" type="number" inputmode="numeric" min="0" max="1440" value="{{ value('actual_minutes') }}"></div></div>
+      <p class="field-hint">Si no lo sabes, déjalo vacío. Cero significa que registraste cero minutos.</p>
+      <label class="form-check mt-3" data-outside-fields><input class="form-check-input" type="checkbox" name="outside_schedule" {% if (values is not none and values.get('outside_schedule') == 'on') or (values is none and previous and previous.outside_schedule) %}checked{% endif %}><span class="form-check-label">La hice fuera del horario que tenía previsto.</span></label>
+      <label class="form-label mt-3" for="note">Comentario</label><textarea class="form-control" id="note" name="note" rows="3" maxlength="500">{{ value('note') }}</textarea>
+    </details>
+    <p class="field-hint mt-4">Al corregir se conserva la versión anterior. Las tareas y hábitos reflejan el último estado que guardes.</p>
+    <button class="btn btn-primary" data-pending-text="Guardando…">Guardar revisión</button>
+  </form>
+  {% if history %}
+  <details class="review-details mt-4"><summary>Historial de esta revisión ({{ history|length }})</summary><ol class="history-list">{% for entry in history|reverse %}<li><strong>Versión {{ entry.revision }} · {{ statuses[entry.status] }}</strong>{% if entry.reason %}<p>{{ reasons[entry.reason] }}</p>{% endif %}{% if entry.note %}<p>{{ entry.note }}</p>{% endif %}{% if entry.proposed_date %}<p>Fecha propuesta: {{ entry.proposed_date }}</p>{% endif %}<small class="text-muted">Guardado: {{ entry.created_at.strftime('%d/%m/%Y %H:%M') }} UTC</small></li>{% endfor %}</ol></details>
+  {% endif %}
+</section>
+{% endblock %}

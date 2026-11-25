@@ -11,7 +11,7 @@ from app.services.validation import ValidationError
 
 
 def test_task_lifecycle_preserves_completion_history(app):
-    with app.app_context():
+    with app.test_request_context():
         task = TaskService.create({"title": "Entregar informe", "priority": "high", "due_date": "2026-12-01"})
         TaskService.toggle_completion(task)
         TaskService.toggle_completion(task)
@@ -21,13 +21,13 @@ def test_task_lifecycle_preserves_completion_history(app):
 
 
 def test_task_rejects_missing_title(app):
-    with app.app_context(), pytest.raises(ValidationError):
+    with app.test_request_context(), pytest.raises(ValidationError):
         TaskService.create({"title": "   ", "priority": "medium"})
 
 
 def test_habit_uses_only_scheduled_past_days_for_streak(app):
     today = date.today()
-    with app.app_context():
+    with app.test_request_context():
         habit = HabitService.create({"name": "Leer", "frequency": "daily", "start_date": (today - timedelta(days=2)).isoformat()})
         HabitService.check_in(habit, today - timedelta(days=2))
         HabitService.check_in(habit, today)
@@ -39,7 +39,7 @@ def test_habit_uses_only_scheduled_past_days_for_streak(app):
 
 
 def test_goal_progress_supports_decreasing_target(app):
-    with app.app_context():
+    with app.test_request_context():
         goal = GoalService.create({"title": "Reducir tiempo", "unit": "minutos", "initial_value": "60", "target_value": "30"})
         GoalService.update_progress(goal, "30")
         assert goal.status == "completed"
@@ -47,7 +47,7 @@ def test_goal_progress_supports_decreasing_target(app):
 
 
 def test_dashboard_and_analysis_are_based_on_persisted_entities(app):
-    with app.app_context():
+    with app.test_request_context():
         task = TaskService.create({"title": "Tarea real", "priority": "medium"})
         TaskService.toggle_completion(task)
         habit = HabitService.create({"name": "Caminar", "frequency": "daily"})

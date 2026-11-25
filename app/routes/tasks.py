@@ -1,8 +1,8 @@
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, flash, redirect, render_template, request, url_for
 
 from app.csrf import require_csrf
-from app.extensions import db
 from app.models import Task
+from app.security import owned_or_404
 from app.services import TaskService
 from .helpers import handle_validation
 
@@ -10,16 +10,16 @@ tasks_bp = Blueprint("tasks", __name__)
 
 
 def _task_or_404(task_id: int) -> Task:
-    task = db.session.get(Task, task_id)
-    if task is None:
-        abort(404)
-    return task
+    return owned_or_404(Task, task_id)
 
 
 @tasks_bp.get("/")
 def index():
     search, status = request.args.get("q", ""), request.args.get("status", "")
-    return render_template("tasks.html", tasks=TaskService.list_tasks(search, status), search=search, status=status)
+    return render_template(
+        "tasks.html", tasks=TaskService.list_tasks(search, status),
+        search=search, status=status,
+    )
 
 
 @tasks_bp.post("/")
@@ -50,7 +50,7 @@ def update(task_id: int):
 def toggle(task_id: int):
     task = TaskService.toggle_completion(_task_or_404(task_id))
     flash("Tarea reabierta." if task.status == "pending" else "Tarea completada.", "success")
-    return redirect(request.referrer or url_for("tasks.index"))
+    return redirect(url_for("tasks.index"))
 
 
 @tasks_bp.post("/<int:task_id>/delete")

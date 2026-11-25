@@ -5,3 +5,5 @@ __pycache__/
 lifetrack.sqlite3
 .env
 AGENTS.md
+instance/
+*.sqlite3.backup-*

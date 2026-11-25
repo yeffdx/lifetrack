@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% block title %}Mi rutina · LifeTrack{% endblock %}
+{% block content %}
+{% macro value(name) -%}
+  {%- set current = values.get(name, '') if values is not none else (routine|attr(name) if routine else '') -%}
+  {{- current if current is not none else '' -}}
+{%- endmacro %}
+<section class="narrow mx-auto">
+  <div class="page-heading"><div><p class="eyebrow">Mi rutina</p><h1>Un horario que te sirva</h1></div></div>
+  <nav class="step-nav" aria-label="Pasos de configuración">
+    <a href="{{ url_for('daily.routine') }}" {% if step == 1 %}aria-current="step"{% endif %}>1. Lo esencial</a>
+    {% if routine %}<a href="{{ url_for('daily.routine', step=2) }}" {% if step == 2 %}aria-current="step"{% endif %}>2. Preferencias</a>{% else %}<span>2. Preferencias</span>{% endif %}
+  </nav>
+  {% include 'daily/_errors.html' %}
+  <form method="post" action="{{ url_for('daily.save_routine', step=step) }}" class="surface" data-submit-feedback>
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    {% if step == 1 %}
+      <h2 class="mb-2">¿Cuándo revisas tu día?</h2>
+      <p class="text-muted">Estas tres respuestas ajustan la fecha y el aviso dentro de LifeTrack.</p>
+      <label class="form-label" for="timezone_name">Zona horaria</label>
+      <input class="form-control" id="timezone_name" name="timezone_name" value="{{ value('timezone_name') }}" placeholder="America/Lima" list="timezone-options" maxlength="80" required data-timezone-input aria-describedby="zone-help" autocomplete="off">
+      <datalist id="timezone-options"><option value="America/Lima"><option value="America/Bogota"><option value="America/Mexico_City"><option value="America/Santiago"><option value="America/Argentina/Buenos_Aires"><option value="Europe/Madrid"><option value="UTC"></datalist>
+      <p id="zone-help" class="field-hint">Revisa la zona sugerida por tu navegador antes de guardar.</p>
+      <div class="row g-3 mt-1">
+        <div class="col-sm-6"><label class="form-label" for="day_end">Suelo terminar mis actividades a las</label><input class="form-control" id="day_end" name="day_end" type="time" value="{{ value('day_end') }}" required></div>
+        <div class="col-sm-6"><label class="form-label" for="review_time">Quiero revisar mi día a las</label><input class="form-control" id="review_time" name="review_time" type="time" value="{{ value('review_time') }}" required></div>
+      </div>
+      <p class="field-hint mt-3">El recordatorio aparece al entrar en Hoy. No envía notificaciones con la aplicación cerrada.</p>
+      <button class="btn btn-primary mt-2" data-pending-text="Guardando…">Guardar y continuar</button>
+    {% else %}
+      <h2 class="mb-2">Un poco más de contexto</h2>
+      <p class="text-muted">Todo este paso es opcional. Puedes volver cuando cambie tu rutina.</p>
+      <fieldset class="weekday-picker mb-3"><legend class="form-label">Días en los que prefieres reservar tiempo</legend>
+        {% set selected = values.getlist('weekdays') if values is not none else routine.weekdays.split(',') %}
+        {% for label in weekdays %}<label><input type="checkbox" name="weekdays" value="{{ loop.index0 }}" {% if loop.index0|string in selected %}checked{% endif %}>{{ label[:3] }}</label>{% endfor %}
+      </fieldset>
+      <div class="row g-3">
+        <div class="col-sm-6"><label class="form-label" for="available_start">Desde</label><input class="form-control" id="available_start" name="available_start" type="time" value="{{ value('available_start') }}"></div>
+        <div class="col-sm-6"><label class="form-label" for="available_end">Hasta</label><input class="form-control" id="available_end" name="available_end" type="time" value="{{ value('available_end') }}"></div>
+      </div>
+      <p class="field-hint">Franja del mismo día. Es una preferencia; todavía no se interpreta como tiempo libre.</p>
+      <label class="form-label mt-3" for="commute_minutes">Tiempo habitual de traslado, en minutos</label>
+      <input class="form-control" id="commute_minutes" name="commute_minutes" type="number" inputmode="numeric" min="0" max="1440" value="{{ value('commute_minutes') }}">
+      <label class="form-label mt-3" for="usual_activities">Actividades o compromisos habituales</label>
+      <textarea class="form-control" id="usual_activities" name="usual_activities" rows="3" maxlength="500" placeholder="Clases, trabajo, descanso…">{{ value('usual_activities') }}</textarea>
+      <label class="form-label mt-3" for="personal_goal">¿A qué te gustaría dedicar más tiempo?</label>
+      <textarea class="form-control" id="personal_goal" name="personal_goal" rows="2" maxlength="500">{{ value('personal_goal') }}</textarea>
+      <div class="form-actions mt-4"><button class="btn btn-primary" data-pending-text="Guardando…">Guardar preferencias</button><a class="btn btn-outline-secondary" href="{{ url_for('daily.today') }}">Ahora no</a></div>
+    {% endif %}
+  </form>
+</section>
+{% endblock %}

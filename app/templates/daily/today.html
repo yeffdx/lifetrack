@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block title %}Hoy · LifeTrack{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div><p class="eyebrow">{{ 'Hoy' if day == today else 'Revisión diaria' }} · {{ day.strftime('%d/%m/%Y') }}</p><h1>Tu día</h1><p class="text-muted mb-0">Revisa qué hiciste y qué quedó pendiente.</p></div>
+  <a class="btn btn-outline-secondary" href="{{ url_for('tasks.index') }}">Crear una tarea</a>
+</section>
+{% if not routine %}
+<aside class="notice mb-4"><h2>Empieza por tu horario</h2><p>Configura tu zona horaria y cuándo prefieres revisar el día. Mientras tanto, las fechas de esta vista usan UTC.</p><a href="{{ url_for('daily.routine') }}">Configurar mi rutina</a></aside>
+{% elif reminder and day == today %}
+<aside class="notice mb-4" role="status"><h2>Es hora de revisar tu día</h2><p>Tu horario de revisión es a las {{ routine.review_time.strftime('%H:%M') }}. Quedan actividades por registrar.</p><a href="#checklist">Ir a la revisión</a></aside>
+{% endif %}
+<div class="daily-toolbar">
+  <form method="get" class="date-picker"><label for="day">Consultar fecha</label><input class="form-control" id="day" name="day" type="date" value="{{ day }}" max="{{ today }}" required><button class="btn btn-outline-secondary">Ver</button></form>
+  <span class="text-muted small">{{ routine.timezone_name if routine else 'UTC' }}</span>
+</div>
+<section id="checklist" class="surface mt-4" aria-labelledby="checklist-heading">
+  <div class="section-heading"><h2 id="checklist-heading">Tu checklist</h2><span>{{ reviewed }} de {{ items|length }} revisadas</span></div>
+  {% if items %}
+  <p class="field-hint mt-2">Las tareas vencidas aparecen también hoy. Cada revisión conserva su fecha e historial.</p>
+  <ul class="daily-list">
+    {% for item in items %}
+    <li>
+      <div class="daily-item-title"><span class="item-type">{{ 'Tarea' if item.kind == 'task' else 'Hábito' }}</span><h3>{{ item.title }}</h3>
+        {% if item.original_date and item.original_date < day %}<p class="field-hint">Vencía el {{ item.original_date.strftime('%d/%m/%Y') }}</p>{% endif %}
+        {% if item.review %}<span class="status {{ 'completed' if item.review.status == 'performed' else 'pending' }}">{{ {'performed':'Realizada', 'skipped':'No realizada', 'rescheduled':'Fecha propuesta'}[item.review.status] }}</span>{% elif item.source_done %}<p class="field-hint">Marcada como completada; falta la revisión del día.</p>{% else %}<span class="text-muted small">Sin registro del día</span>{% endif %}
+      </div>
+      <div class="daily-item-actions">
+        {% if not item.review %}
+        <form method="post" action="{{ url_for('daily.review', day=day, kind=item.kind, source_id=item.source_id) }}" data-submit-feedback>
+          <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="performed"><input type="hidden" name="revision" value="0">
+          <button class="btn btn-primary" aria-label="Marcar {{ item.title }} como realizada" data-pending-text="Guardando…">Hecha</button>
+        </form>
+        {% endif %}
+        <a class="btn btn-outline-secondary" href="{{ url_for('daily.review', day=day, kind=item.kind, source_id=item.source_id) }}">{{ 'Ver o corregir' if item.review else 'Detalles' }}</a>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="empty-state"><h3>No hay actividades para esta fecha</h3><p>Asigna una fecha a una tarea o crea un hábito con días programados.</p><div class="form-actions justify-content-center"><a href="{{ url_for('tasks.index') }}">Ver tareas</a><a href="{{ url_for('habits.index') }}">Ver hábitos</a></div></div>
+  {% endif %}
+</section>
+<div class="section-heading mt-4"><a href="{{ url_for('daily.week', day=day) }}">Ver mi semana</a><a href="{{ url_for('daily.routine') }}">Ajustar mi rutina</a></div>
+{% endblock %}

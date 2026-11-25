@@ -1,8 +1,6 @@
 """Data transformations used by the dashboard and analysis screen."""
 from __future__ import annotations
 
-from datetime import date, timedelta
-
 import numpy as np
 import pandas as pd
 
@@ -11,7 +9,11 @@ from app.services.habits import HabitService
 
 
 def _task_frame(tasks: list[Task]) -> pd.DataFrame:
-    rows = [{"id": task.id, "status": task.status, "created_at": task.created_at, "completed_at": task.completed_at, "due_date": task.due_date} for task in tasks]
+    rows = [
+        {"id": task.id, "status": task.status, "created_at": task.created_at,
+         "completed_at": task.completed_at, "due_date": task.due_date}
+        for task in tasks
+    ]
     frame = pd.DataFrame(rows)
     if frame.empty:
         return pd.DataFrame(columns=["id", "status", "created_at", "completed_at", "due_date"])
@@ -30,7 +32,10 @@ def dashboard_metrics(tasks: list[Task], habits: list[Habit], goals: list[Goal])
         "completed_tasks": completed,
         "task_completion": round((completed / total) * 100, 1) if total else None,
         "active_habits": len(habit_stats),
-        "habit_completion": round(float(np.mean([stat["percent"] for stat in habit_stats])), 1) if habit_stats else None,
+        "habit_completion": (
+            round(float(np.mean([stat["percent"] for stat in habit_stats])), 1)
+            if habit_stats else None
+        ),
         "active_goals": sum(goal.status == "active" for goal in goals),
     }
 
@@ -43,9 +48,16 @@ def _recommendations(task_frame: pd.DataFrame, habit_stats: list[dict]) -> list[
             completed["week"] = completed["completed_at"].dt.to_period("W")
             weekly = completed.groupby("week").size()
             if len(weekly) >= 2 and weekly.iloc[-1] < weekly.iloc[-2]:
-                recommendations.append("La última semana registrada tiene menos tareas finalizadas que la anterior; revisa la planificación próxima.")
+                recommendations.append(
+                    "La última semana registrada tiene menos tareas finalizadas "
+                    "que la anterior; revisa la planificación próxima."
+                )
     if habit_stats and np.mean([stat["percent"] for stat in habit_stats]) < 50:
-        recommendations.append("El cumplimiento promedio de hábitos está por debajo de 50 % en sus días programados; considera reducir temporalmente la carga o ajustar la frecuencia.")
+        recommendations.append(
+            "El cumplimiento promedio de hábitos está por debajo de 50 % en sus "
+            "días programados; considera reducir temporalmente la carga o ajustar "
+            "la frecuencia."
+        )
     return recommendations
 
 
@@ -61,21 +73,42 @@ def build_analysis(tasks: list[Task], habits: list[Habit], goals: list[Goal]) ->
         completed = frame.dropna(subset=["completed_at"]).copy()
         if not completed.empty:
             completed["day"] = completed["completed_at"].dt.date.astype(str)
-            completion_series = [{"date": str(key), "count": int(value)} for key, value in completed.groupby("day").size().items()]
+            completion_series = [
+                {"date": str(key), "count": int(value)}
+                for key, value in completed.groupby("day").size().items()
+            ]
             completed["week"] = completed["completed_at"].dt.to_period("W")
             weekly = completed.groupby("week").size()
-            weekly_series = [{"period": str(key), "count": int(value)} for key, value in weekly.items()]
+            weekly_series = [
+                {"period": str(key), "count": int(value)} for key, value in weekly.items()
+            ]
             completed["month"] = completed["completed_at"].dt.to_period("M")
-            monthly_series = [{"period": str(key), "count": int(value)} for key, value in completed.groupby("month").size().items()]
+            monthly_series = [
+                {"period": str(key), "count": int(value)}
+                for key, value in completed.groupby("month").size().items()
+            ]
             if len(weekly) >= 2:
                 previous, latest = int(weekly.iloc[-2]), int(weekly.iloc[-1])
-                period_comparison = {"previous": previous, "latest": latest, "difference": latest - previous}
+                period_comparison = {
+                    "previous": previous, "latest": latest,
+                    "difference": latest - previous,
+                }
             completed["weekday"] = completed["completed_at"].dt.day_name()
-            activity_series = [{"day": str(key), "count": int(value)} for key, value in completed.groupby("weekday", sort=False).size().items()]
-    habit_stats = [{"name": habit.name, **HabitService.stats(habit)} for habit in habits if habit.active]
+            activity_series = [
+                {"day": str(key), "count": int(value)}
+                for key, value in completed.groupby("weekday", sort=False).size().items()
+            ]
+    habit_stats = [
+        {"name": habit.name, **HabitService.stats(habit)}
+        for habit in habits if habit.active
+    ]
     goal_series = []
     for goal in goals:
-        goal_series.append({"name": goal.title, "dates": [update.recorded_at.isoformat() for update in goal.updates], "values": [update.value for update in goal.updates], "unit": goal.unit})
+        goal_series.append({
+            "name": goal.title,
+            "dates": [update.recorded_at.isoformat() for update in goal.updates],
+            "values": [update.value for update in goal.updates], "unit": goal.unit,
+        })
     return {
         "task_completion": completion_series,
         "weekly_completion": weekly_series,

@@ -1,6 +1,15 @@
 {% extends 'base.html' %}
 
 {% block title %}Análisis · LifeTrack{% endblock %}
+{% block head_scripts %}
+  {% if analysis.task_completion or analysis.habits or analysis.goals %}
+  <script src="{{ plotly_url }}"></script>
+  {% endif %}
+{% endblock %}
+
+{% macro data_table(rows, x, y, x_label, y_label) %}
+<details class="review-details"><summary>Consultar datos en tabla</summary><div class="table-responsive"><table class="table"><caption>{{ y_label }} por {{ x_label|lower }}</caption><thead><tr><th scope="col">{{ x_label }}</th><th scope="col">{{ y_label }}</th></tr></thead><tbody>{% for row in rows %}<tr><td>{{ row[x] }}</td><td>{{ row[y] }}</td></tr>{% endfor %}</tbody></table></div></details>
+{% endmacro %}
 
 {% block content %}
   <!-- Encabezado de página -->
@@ -9,10 +18,11 @@
       <p class="eyebrow">Datos registrados</p>
       <h1>Análisis</h1>
       <p class="text-muted mb-0">
-        Pandas y NumPy transforman la información almacenada; los gráficos no incluyen datos simulados.
+        Consulta la evolución de tus tareas, hábitos y objetivos.
       </p>
     </div>
   </section>
+  <p class="mb-4"><a href="{{ url_for('daily.week') }}">Ver las revisiones de mi semana</a></p>
 
   <!-- Cuadrícula de gráficos -->
   <section class="row g-4">
@@ -22,6 +32,7 @@
         <h2>Finalización de tareas por día</h2>
         {% if analysis.task_completion %}
           {{ charts.tasks|safe }}
+          {{ data_table(analysis.task_completion, 'date', 'count', 'Fecha', 'Tareas') }}
         {% else %}
           <div class="empty-state compact">No existen finalizaciones registradas todavía.</div>
         {% endif %}
@@ -34,6 +45,7 @@
         <h2>Días con mayor actividad</h2>
         {% if analysis.activity %}
           {{ charts.activity|safe }}
+          {{ data_table(analysis.activity, 'day', 'count', 'Día', 'Tareas') }}
         {% else %}
           <div class="empty-state compact">Aparecerá al completar tareas.</div>
         {% endif %}
@@ -46,6 +58,7 @@
         <h2>Tendencia semanal</h2>
         {% if analysis.weekly_completion %}
           {{ charts.weekly|safe }}
+          {{ data_table(analysis.weekly_completion, 'period', 'count', 'Semana', 'Tareas') }}
         {% else %}
           <div class="empty-state compact">Se mostrará con finalizaciones registradas.</div>
         {% endif %}
@@ -58,6 +71,7 @@
         <h2>Tendencia mensual</h2>
         {% if analysis.monthly_completion %}
           {{ charts.monthly|safe }}
+          {{ data_table(analysis.monthly_completion, 'period', 'count', 'Mes', 'Tareas') }}
         {% else %}
           <div class="empty-state compact">Se mostrará con finalizaciones registradas.</div>
         {% endif %}
@@ -70,6 +84,7 @@
         <h2>Consistencia de hábitos</h2>
         {% if analysis.habits %}
           {{ charts.habits|safe }}
+          {{ data_table(analysis.habits, 'name', 'percent', 'Hábito', 'Cumplimiento (%)') }}
         {% else %}
           <div class="empty-state compact">Crea un hábito para calcular su cumplimiento.</div>
         {% endif %}
@@ -82,6 +97,7 @@
         <h2>Evolución de objetivos</h2>
         {% if analysis.goals %}
           {{ charts.goals|safe }}
+          <details class="review-details"><summary>Consultar mediciones</summary><ul class="history-list">{% for goal in analysis.goals %}<li><strong>{{ goal.name }} · {{ goal.unit }}</strong><ul>{% for day in goal.dates %}<li>{{ day }}: {{ goal['values'][loop.index0] }} {{ goal.unit }}</li>{% endfor %}</ul></li>{% endfor %}</ul></details>
         {% else %}
           <div class="empty-state compact">No hay objetivos cuantificables registrados.</div>
         {% endif %}

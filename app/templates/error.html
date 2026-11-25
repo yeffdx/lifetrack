@@ -1,0 +1,9 @@
+{% extends 'base.html' %}
+{% block title %}Error {{ error.code }} · LifeTrack{% endblock %}
+{% block content %}
+<section class="narrow mx-auto">
+  <h1>{% if error.code == 404 %}No encontramos esa página{% elif error.code == 400 %}No se pudo procesar la solicitud{% elif error.code == 413 %}La solicitud es demasiado grande{% else %}No se pudo completar la operación{% endif %}</h1>
+  <p class="text-muted">{% if error.code == 400 %}Revisa los datos e inténtalo de nuevo. Si el formulario estaba abierto hace tiempo, recarga la página.{% else %}Vuelve al inicio e inténtalo de nuevo.{% endif %}</p>
+  <a class="btn btn-primary" href="{{ url_for('main.dashboard') }}">Volver al inicio</a>
+</section>
+{% endblock %}

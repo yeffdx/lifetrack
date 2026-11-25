@@ -1,11 +1,12 @@
 from datetime import date
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
-from sqlalchemy import select
+from flask import Blueprint, flash, redirect, render_template, request, url_for
+from sqlalchemy.orm import selectinload
 
 from app.csrf import require_csrf
 from app.extensions import db
 from app.models import Habit
+from app.security import owned_or_404, owned_query
 from app.services import HabitService
 from app.services.validation import ValidationError
 from .helpers import handle_validation
@@ -14,16 +15,20 @@ habits_bp = Blueprint("habits", __name__)
 
 
 def _habit_or_404(habit_id: int) -> Habit:
-    habit = db.session.get(Habit, habit_id)
-    if habit is None:
-        abort(404)
-    return habit
+    return owned_or_404(Habit, habit_id)
 
 
 @habits_bp.get("/")
 def index():
-    habits = list(db.session.scalars(select(Habit).order_by(Habit.active.desc(), Habit.name)))
-    return render_template("habits.html", habits=habits, stats={habit.id: HabitService.stats(habit) for habit in habits}, today=date.today())
+    statement = owned_query(Habit).options(selectinload(Habit.checkins)).order_by(
+        Habit.active.desc(), Habit.name
+    )
+    habits = list(db.session.scalars(statement))
+    return render_template(
+        "habits.html", habits=habits,
+        stats={habit.id: HabitService.stats(habit) for habit in habits},
+        today=date.today(),
+    )
 
 
 @habits_bp.post("/")

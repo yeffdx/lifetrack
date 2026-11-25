@@ -1,7 +1,8 @@
 from functools import wraps
 
-from flask import flash, redirect, request, url_for
+from flask import flash, redirect, url_for
 
+from app.extensions import db
 from app.services.validation import ValidationError
 
 
@@ -13,7 +14,8 @@ def handle_validation(endpoint: str):
             try:
                 return view(*args, **kwargs)
             except ValidationError as exc:
+                db.session.rollback()
                 flash(str(exc), "error")
-                return redirect(request.referrer or url_for(endpoint))
+                return redirect(url_for(endpoint))
         return wrapped
     return decorator

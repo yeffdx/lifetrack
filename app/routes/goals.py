@@ -1,9 +1,9 @@
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
-from sqlalchemy import select
+from flask import Blueprint, flash, redirect, render_template, request, url_for
 
 from app.csrf import require_csrf
 from app.extensions import db
 from app.models import Goal
+from app.security import owned_or_404, owned_query
 from app.services import GoalService
 from .helpers import handle_validation
 
@@ -11,15 +11,13 @@ goals_bp = Blueprint("goals", __name__)
 
 
 def _goal_or_404(goal_id: int) -> Goal:
-    goal = db.session.get(Goal, goal_id)
-    if goal is None:
-        abort(404)
-    return goal
+    return owned_or_404(Goal, goal_id)
 
 
 @goals_bp.get("/")
 def index():
-    return render_template("goals.html", goals=list(db.session.scalars(select(Goal).order_by(Goal.status, Goal.target_date))))
+    statement = owned_query(Goal).order_by(Goal.status, Goal.target_date)
+    return render_template("goals.html", goals=list(db.session.scalars(statement)))
 
 
 @goals_bp.post("/")
@@ -35,7 +33,9 @@ def create():
 @require_csrf
 @handle_validation("goals.index")
 def progress(goal_id: int):
-    GoalService.update_progress(_goal_or_404(goal_id), request.form.get("value"), request.form.get("recorded_at"))
+    GoalService.update_progress(
+        _goal_or_404(goal_id), request.form.get("value"), request.form.get("recorded_at")
+    )
     flash("Progreso registrado.", "success")
     return redirect(url_for("goals.index"))
 

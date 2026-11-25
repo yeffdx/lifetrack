@@ -34,7 +34,7 @@
     </div>
 
     <!-- Cuadrícula del mes -->
-    <div class="calendar-grid">
+    <div class="calendar-grid monthly-grid">
       <!-- Días de la semana -->
       <div class="calendar-head">Lun</div>
       <div class="calendar-head">Mar</div>
@@ -74,5 +74,18 @@
       <span class="calendar-event habit">Hábito</span>
       <span class="calendar-event goal">Objetivo</span>
     </p>
+    <div class="mobile-agenda">
+      <h2 class="mb-3">Agenda del mes</h2>
+      {% for day, items in agenda %}
+      <section class="agenda-day">
+        <h3>{{ day.strftime('%d/%m/%Y') }}</h3>
+        <ul class="plain-list">
+          {% for event in items %}
+          <li><span class="calendar-event {{ event.kind }} {{ 'done' if event.done }}">{{ event.label }}</span><small>{{ 'Completado' if event.done else {'task':'Tarea', 'habit':'Hábito', 'goal':'Objetivo'}[event.kind] }}</small></li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% else %}<p class="text-muted">No hay actividades previstas para este mes.</p>{% endfor %}
+    </div>
   </section>
 {% endblock %}

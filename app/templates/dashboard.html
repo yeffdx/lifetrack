@@ -7,16 +7,17 @@
   <section class="page-heading">
     <div>
       <p class="eyebrow">Organización personal</p>
-      <h1>Tu progreso, con contexto</h1>
+      <h1>Tu resumen</h1>
       <p class="text-muted mb-0">
-        Los indicadores se calculan solo con los registros que has creado.
+        Tus tareas, hábitos y objetivos en un solo lugar.
       </p>
     </div>
 
-    <a class="btn btn-primary" href="{{ url_for('tasks.index') }}">
-      Gestionar tareas
+    <a class="btn btn-primary" href="{{ url_for('daily.today') }}">
+      Revisar mi día
     </a>
   </section>
+  <nav class="quick-links mb-4" aria-label="Planificación personal"><a href="{{ url_for('daily.today') }}">Hoy</a><a href="{{ url_for('daily.week') }}">Mi semana</a><a href="{{ url_for('daily.routine') }}">Mi rutina</a></nav>
 
   <!-- Cuadrícula de métricas principales -->
   <section class="metric-grid" aria-label="Indicadores principales">

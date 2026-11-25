@@ -19,7 +19,7 @@ def require_csrf(view):
     def wrapped(*args, **kwargs):
         if current_app.config["CSRF_ENABLED"]:
             submitted = request.form.get("_csrf_token", "")
-            if not compare_digest(submitted, csrf_token()):
+            if not compare_digest(submitted.encode("utf-8"), csrf_token().encode("utf-8")):
                 abort(400, "Token CSRF inválido o ausente.")
         return view(*args, **kwargs)
     return wrapped

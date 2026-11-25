@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}Mi cuenta · LifeTrack{% endblock %}
+{% block content %}
+<section class="narrow mx-auto">
+  <h1>Mi cuenta</h1>
+  <p class="text-muted">Usuario: {{ g.user.username }}</p>
+  <p><a href="{{ url_for('daily.routine') }}">Actualizar mi rutina y horario de revisión</a></p>
+  <form method="post" class="surface mt-4">
+    <h2 class="mb-3">Cambiar contraseña</h2>
+    <p class="small text-muted">Este cambio cierra todas tus sesiones.</p>
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <label class="form-label" for="current_password">Contraseña actual</label>
+    <input class="form-control mb-3" id="current_password" name="current_password" type="password" autocomplete="current-password" maxlength="128" required>
+    {% include 'auth/new_password_fields.html' %}
+    <button class="btn btn-primary">Guardar contraseña</button>
+  </form>
+  <form method="post" action="{{ url_for('auth.delete_account') }}" class="surface mt-4" data-confirm="¿Eliminar tu cuenta y todos sus registros? Esta acción no se puede deshacer.">
+    <h2 class="mb-3">Eliminar cuenta</h2>
+    <p class="text-muted">Se eliminarán tus tareas, hábitos, objetivos y sus historiales. No se eliminan las copias de seguridad del operador.</p>
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <label class="form-label" for="delete_password">Contraseña actual</label>
+    <input class="form-control mb-3" id="delete_password" name="current_password" type="password" autocomplete="current-password" maxlength="128" required>
+    <label class="form-check mb-3"><input class="form-check-input" type="checkbox" name="confirm" value="delete" required><span class="form-check-label">Confirmo que deseo eliminar mi cuenta y sus datos.</span></label>
+    <button class="btn btn-outline-danger">Eliminar mi cuenta</button>
+  </form>
+</section>
+{% endblock %}

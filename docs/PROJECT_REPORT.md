@@ -39,6 +39,6 @@ Las pruebas cubren creación y transición de tareas, validaciones, rachas y cum
 
 ## Limitaciones y exposición
 
-Esta primera versión no autentica usuarios, no sincroniza con calendarios externos y no proporciona causalidad ni predicción. Para defender el proyecto: explicar la separación de capas, las fórmulas, por qué un día omitido rompe una racha, y que todas las visualizaciones se derivan de SQLite.
+La evolución actual incorpora autenticación y aislamiento por cuenta. No sincroniza con calendarios externos ni proporciona causalidad o predicción. Para defender el proyecto: explicar la separación de capas, la propiedad de los registros, las fórmulas, por qué un día omitido rompe una racha y que las visualizaciones se derivan de SQLite. El alcance por etapas y las limitaciones analíticas están detallados en [EVOLUTION.md](EVOLUTION.md).
 
 No se incluyen conclusiones cuantitativas: dependen de los registros que una persona introduzca y de la ejecución real de pruebas.
