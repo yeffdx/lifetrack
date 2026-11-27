@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 
 from app.models import Goal, Habit, Task
-from app.services.habits import HabitService
+from .functional import habit_stats
 
 
 def _task_frame(tasks: list[Task]) -> pd.DataFrame:
@@ -26,15 +26,15 @@ def dashboard_metrics(tasks: list[Task], habits: list[Habit], goals: list[Goal])
     frame = _task_frame(tasks)
     total = len(frame)
     completed = int((frame["status"] == "completed").sum()) if total else 0
-    habit_stats = [HabitService.stats(habit) for habit in habits if habit.active]
+    summaries = [habit_stats(habit) for habit in habits if habit.active]
     return {
         "pending_tasks": total - completed,
         "completed_tasks": completed,
         "task_completion": round((completed / total) * 100, 1) if total else None,
-        "active_habits": len(habit_stats),
+        "active_habits": len(summaries),
         "habit_completion": (
-            round(float(np.mean([stat["percent"] for stat in habit_stats])), 1)
-            if habit_stats else None
+            round(float(np.mean([stat["percent"] for stat in summaries])), 1)
+            if summaries else None
         ),
         "active_goals": sum(goal.status == "active" for goal in goals),
     }
@@ -98,8 +98,8 @@ def build_analysis(tasks: list[Task], habits: list[Habit], goals: list[Goal]) ->
                 {"day": str(key), "count": int(value)}
                 for key, value in completed.groupby("weekday", sort=False).size().items()
             ]
-    habit_stats = [
-        {"name": habit.name, **HabitService.stats(habit)}
+    summaries = [
+        {"name": habit.name, **habit_stats(habit)}
         for habit in habits if habit.active
     ]
     goal_series = []
@@ -115,7 +115,7 @@ def build_analysis(tasks: list[Task], habits: list[Habit], goals: list[Goal]) ->
         "monthly_completion": monthly_series,
         "period_comparison": period_comparison,
         "activity": activity_series,
-        "habits": habit_stats,
+        "habits": summaries,
         "goals": goal_series,
-        "recommendations": _recommendations(frame, habit_stats),
+        "recommendations": _recommendations(frame, summaries),
     }

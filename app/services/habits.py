@@ -1,7 +1,8 @@
-from datetime import date, timedelta
+from datetime import date
 
 from sqlalchemy import select
 
+from app.analytics.functional import habit_stats
 from app.extensions import db
 from app.models import Habit, HabitCheckin
 from app.security import assert_owner, current_user_id
@@ -82,35 +83,7 @@ class HabitService:
 
     @staticmethod
     def stats(habit: Habit, end: date | None = None) -> dict:
-        """Pure date iteration: absent past check-ins count as missed scheduled days."""
-        end = min(end or date.today(), date.today())
-        if habit.start_date > end:
-            return {
-                "scheduled": 0, "completed": 0, "percent": 0.0,
-                "current_streak": 0, "max_streak": 0,
-            }
-        completed = {item.checkin_date for item in habit.checkins if item.completed}
-        days = []
-        cursor = habit.start_date
-        while cursor <= end:
-            if habit.scheduled_on(cursor):
-                days.append(cursor)
-            cursor += timedelta(days=1)
-        flags = [day in completed for day in days]
-        maximum = current = 0
-        for flag in flags:
-            current = current + 1 if flag else 0
-            maximum = max(maximum, current)
-        trailing = 0
-        for flag in reversed(flags):
-            if not flag:
-                break
-            trailing += 1
-        return {
-            "scheduled": len(days), "completed": sum(flags),
-            "percent": round((sum(flags) / len(days)) * 100, 1) if days else 0.0,
-            "current_streak": trailing, "max_streak": maximum,
-        }
+        return habit_stats(habit, end)
 
     @staticmethod
     def delete(habit: Habit) -> None:
