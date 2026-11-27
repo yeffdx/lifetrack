@@ -6,6 +6,7 @@ import pandas as pd
 
 from app.models import Goal, Habit, Task
 from .functional import habit_stats
+from .rules import build_facts, recommendations
 
 
 def _task_frame(tasks: list[Task]) -> pd.DataFrame:
@@ -38,27 +39,6 @@ def dashboard_metrics(tasks: list[Task], habits: list[Habit], goals: list[Goal])
         ),
         "active_goals": sum(goal.status == "active" for goal in goals),
     }
-
-
-def _recommendations(task_frame: pd.DataFrame, habit_stats: list[dict]) -> list[str]:
-    recommendations = []
-    if not task_frame.empty:
-        completed = task_frame.dropna(subset=["completed_at"]).copy()
-        if not completed.empty:
-            completed["week"] = completed["completed_at"].dt.to_period("W")
-            weekly = completed.groupby("week").size()
-            if len(weekly) >= 2 and weekly.iloc[-1] < weekly.iloc[-2]:
-                recommendations.append(
-                    "La última semana registrada tiene menos tareas finalizadas "
-                    "que la anterior; revisa la planificación próxima."
-                )
-    if habit_stats and np.mean([stat["percent"] for stat in habit_stats]) < 50:
-        recommendations.append(
-            "El cumplimiento promedio de hábitos está por debajo de 50 % en sus "
-            "días programados; considera reducir temporalmente la carga o ajustar "
-            "la frecuencia."
-        )
-    return recommendations
 
 
 def build_analysis(tasks: list[Task], habits: list[Habit], goals: list[Goal]) -> dict:
@@ -117,5 +97,5 @@ def build_analysis(tasks: list[Task], habits: list[Habit], goals: list[Goal]) ->
         "activity": activity_series,
         "habits": summaries,
         "goals": goal_series,
-        "recommendations": _recommendations(frame, summaries),
+        "recommendations": recommendations(build_facts(frame, summaries)),
     }
