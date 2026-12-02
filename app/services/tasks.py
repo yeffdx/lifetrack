@@ -1,9 +1,8 @@
-from datetime import datetime
-
+from app.clock import utc_now
 from app.extensions import db
 from app.models import Task, TaskEvent
 from app.security import assert_owner, current_user_id, owned_query
-from .validation import ValidationError, optional_date, required_text
+from .validation import ValidationError, estimated_minutes, optional_date, required_text
 
 
 class TaskService:
@@ -30,6 +29,7 @@ class TaskService:
             title=required_text(data.get("title"), "El título", 160),
             description=(data.get("description") or "").strip() or None,
             priority=priority,
+            estimated_minutes=estimated_minutes(data.get("estimated_minutes")),
             due_date=optional_date(data.get("due_date"), "La fecha de vencimiento"),
         )
         db.session.add(task)
@@ -45,6 +45,8 @@ class TaskService:
         task.title = required_text(data.get("title"), "El título", 160)
         task.description = (data.get("description") or "").strip() or None
         task.priority = priority
+        if "estimated_minutes" in data:
+            task.estimated_minutes = estimated_minutes(data["estimated_minutes"])
         task.due_date = optional_date(data.get("due_date"), "La fecha de vencimiento")
         db.session.commit()
         return task
@@ -58,11 +60,12 @@ class TaskService:
         assert_owner(task)
         if (task.status == "completed") == completed:
             return task
+        instant = utc_now().replace(tzinfo=None)
         if not completed:
             task.status, task.completed_at, event = "pending", None, "reopened"
         else:
-            task.status, task.completed_at, event = "completed", datetime.utcnow(), "completed"
-        db.session.add(TaskEvent(task=task, event_type=event))
+            task.status, task.completed_at, event = "completed", instant, "completed"
+        db.session.add(TaskEvent(task=task, event_type=event, occurred_at=instant))
         if commit:
             db.session.commit()
         return task

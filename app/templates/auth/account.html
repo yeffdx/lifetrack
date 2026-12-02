@@ -5,6 +5,14 @@
   <h1>Mi cuenta</h1>
   <p class="text-muted">Usuario: {{ g.user.username }}</p>
   <p><a href="{{ url_for('daily.routine') }}">Actualizar mi rutina y horario de revisión</a></p>
+  <form method="post" action="{{ url_for('auth.save_preferences') }}" class="surface mt-4" id="enfoque">
+    <h2 class="mb-3">Preferencias de tiempo libre</h2>
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    {% set preferences = request.form if request.endpoint == 'auth.save_preferences' else g.user.focus_preference %}
+    {% include 'auth/_focus_fields.html' %}
+    <button class="btn btn-primary">Guardar preferencias</button>
+  </form>
+  {% if not demo_clock %}
   <form method="post" class="surface mt-4">
     <h2 class="mb-3">Cambiar contraseña</h2>
     <p class="small text-muted">Este cambio cierra todas tus sesiones.</p>
@@ -23,5 +31,6 @@
     <label class="form-check mb-3"><input class="form-check-input" type="checkbox" name="confirm" value="delete" required><span class="form-check-label">Confirmo que deseo eliminar mi cuenta y sus datos.</span></label>
     <button class="btn btn-outline-danger">Eliminar mi cuenta</button>
   </form>
+  {% endif %}
 </section>
 {% endblock %}

@@ -13,10 +13,10 @@
   <a class="btn btn-outline-secondary" href="{{ url_for('analysis.index') }}">Ver gráficos</a>
 </section>
 <nav class="period-nav" aria-label="Cambiar semana">
-  <a class="btn btn-outline-secondary" href="{{ url_for('daily.week', day=previous) }}">Anterior</a>
+  <a class="btn btn-outline-secondary" rel="prev" href="{{ url_for('daily.week', day=previous) }}">Anterior</a>
   <a href="{{ url_for('daily.week') }}">Esta semana</a>
   {% if following <= today %}
-    <a class="btn btn-outline-secondary" href="{{ url_for('daily.week', day=following) }}">Siguiente</a>
+    <a class="btn btn-outline-secondary" rel="next" href="{{ url_for('daily.week', day=following) }}">Siguiente</a>
   {% endif %}
 </nav>
 {% if summary.total %}
@@ -36,7 +36,7 @@
 <div class="week-layout mt-4">
   <section class="surface">
     <h2>Día por día</h2>
-    <ul class="week-days">
+    <ul class="week-days" data-swipe-period>
       {% for day in summary.days %}
       <li>
         <div class="week-day-content">
@@ -89,9 +89,9 @@
     <p class="field-hint">Solo se cuentan tus respuestas. Estas cifras no explican por sí solas por qué ocurrió un cambio.</p>
   </section>
 </div>
-<section class="notice mt-4">
-  <h2>Próximos ajustes</h2>
-  <p class="mb-0">Por ahora puedes revisar tus registros y ajustar tu rutina. Las propuestas de horarios aparecerán cuando esté conectado el análisis de planificación.</p>
-  <a class="d-inline-block mt-2" href="{{ url_for('daily.routine') }}">Editar mi rutina</a>
-</section>
+<div class="quick-links mt-4">
+  <a href="{{ url_for('daily.today', _anchor='free-time') }}">Ver mis ratos libres de hoy</a>
+  <a href="{{ url_for('daily.routine') }}">Editar mi rutina</a>
+</div>
 {% endblock %}
+{% block head_scripts %}<script src="{{ url_for('static', filename='js/week.js') }}" defer></script>{% endblock %}

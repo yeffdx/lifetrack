@@ -7,21 +7,26 @@ import click
 from flask import current_app
 from sqlalchemy import inspect, select, text
 
-from .extensions import db
+from .extensions import Base, db
 
 OWNED_TABLES = ("tasks", "habits", "goals")
 
 
 def upgrade_schema():
     inspector = inspect(db.engine)
-    missing = [
-        table for table in OWNED_TABLES
-        if inspector.has_table(table)
-        and "user_id" not in {c["name"] for c in inspector.get_columns(table)}
-    ]
     existing = set(inspector.get_table_names())
-    new_daily_tables = {"routines", "daily_reviews"} - existing
-    if not missing and (not new_daily_tables or not existing):
+    columns = {
+        table: {column["name"] for column in inspector.get_columns(table)}
+        for table in existing.intersection((*OWNED_TABLES, "routines"))
+    }
+    missing = [t for t in OWNED_TABLES if t in columns and "user_id" not in columns[t]]
+    additions = []
+    for table in ("tasks", "habits"):
+        if table in columns and "estimated_minutes" not in columns[table]:
+            additions.append((table, "estimated_minutes INTEGER CHECK (estimated_minutes BETWEEN 1 AND 1440)"))
+    if "routines" in columns and "availability_confirmed" not in columns["routines"]:
+        additions.append(("routines", "availability_confirmed BOOLEAN NOT NULL DEFAULT 0"))
+    if not existing or not (missing or additions or Base.metadata.tables.keys() - existing):
         db.create_all()
         return
     if db.engine.dialect.name != "sqlite":
@@ -41,6 +46,8 @@ def upgrade_schema():
         connection.exec_driver_sql("BEGIN IMMEDIATE")
         try:
             db.create_all(connection)
+            for table, definition in additions:
+                connection.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {definition}")
             for table in missing:
                 connection.exec_driver_sql(
                     f"ALTER TABLE {table} ADD COLUMN user_id INTEGER "

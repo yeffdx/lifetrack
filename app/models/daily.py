@@ -21,11 +21,28 @@ class Routine(Base):
     day_end: Mapped[time] = mapped_column(Time, nullable=False)
     available_start: Mapped[time | None] = mapped_column(Time)
     available_end: Mapped[time | None] = mapped_column(Time)
+    availability_confirmed: Mapped[bool] = mapped_column(Boolean, server_default="0")
     weekdays: Mapped[str] = mapped_column(String(20), default="", nullable=False)
     usual_activities: Mapped[str] = mapped_column(String(500), default="", nullable=False)
     personal_goal: Mapped[str] = mapped_column(String(500), default="", nullable=False)
     commute_minutes: Mapped[int | None] = mapped_column(Integer)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class ScheduleBlock(Base):
+    __tablename__ = "schedule_blocks"
+    __table_args__ = (
+        UniqueConstraint("user_id", "day", "kind", "start_time", "end_time"),
+        CheckConstraint("kind IN ('available', 'busy', 'rest')"),
+        CheckConstraint("start_time < end_time"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    day: Mapped[date] = mapped_column(Date)
+    kind: Mapped[str] = mapped_column(String(10))
+    start_time: Mapped[time] = mapped_column(Time)
+    end_time: Mapped[time] = mapped_column(Time)
 
 
 class DailyReview(Base):

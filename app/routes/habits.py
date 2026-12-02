@@ -4,6 +4,7 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from sqlalchemy.orm import selectinload
 
 from app.csrf import require_csrf
+from app.clock import local_today
 from app.extensions import db
 from app.models import Habit
 from app.security import owned_or_404, owned_query
@@ -27,7 +28,7 @@ def index():
     return render_template(
         "habits.html", habits=habits,
         stats={habit.id: HabitService.stats(habit) for habit in habits},
-        today=date.today(),
+        today=local_today(),
     )
 
 
@@ -60,7 +61,7 @@ def update(habit_id: int):
 def checkin(habit_id: int):
     day_text = request.form.get("date")
     try:
-        selected = date.fromisoformat(day_text) if day_text else date.today()
+        selected = date.fromisoformat(day_text) if day_text else local_today()
     except ValueError as exc:
         raise ValidationError("La fecha de registro no es válida.") from exc
     HabitService.check_in(_habit_or_404(habit_id), selected)

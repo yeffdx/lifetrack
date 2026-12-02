@@ -1,5 +1,4 @@
-from datetime import date
-
+from app.clock import local_today
 from app.extensions import db
 from app.models import Goal, GoalUpdate
 from app.security import assert_owner, current_user_id
@@ -25,7 +24,7 @@ class GoalService:
             title=required_text(data.get("title"), "El título", 160),
             unit=required_text(data.get("unit"), "La unidad", 40),
             initial_value=initial, current_value=initial, target_value=target,
-            start_date=optional_date(data.get("start_date"), "La fecha inicial") or date.today(),
+            start_date=optional_date(data.get("start_date"), "La fecha inicial") or local_today(),
             target_date=optional_date(data.get("target_date"), "La fecha objetivo"),
         )
         db.session.add(goal)
@@ -38,7 +37,7 @@ class GoalService:
     def update_progress(goal: Goal, value: str | float, recorded_at: str | None = None) -> Goal:
         assert_owner(goal)
         number = GoalService._number(value, "El progreso")
-        recorded = optional_date(recorded_at, "La fecha de actualización") or date.today()
+        recorded = optional_date(recorded_at, "La fecha de actualización") or local_today()
         if recorded < goal.start_date:
             raise ValidationError("La actualización no puede ser anterior al inicio del objetivo.")
         goal.current_value = number

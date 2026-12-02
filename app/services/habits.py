@@ -3,10 +3,11 @@ from datetime import date
 from sqlalchemy import select
 
 from app.analytics.functional import habit_stats
+from app.clock import local_today
 from app.extensions import db
 from app.models import Habit, HabitCheckin
 from app.security import assert_owner, current_user_id
-from .validation import ValidationError, optional_date, required_text
+from .validation import ValidationError, estimated_minutes, optional_date, required_text
 
 
 class HabitService:
@@ -27,11 +28,12 @@ class HabitService:
 
     @staticmethod
     def create(data: dict) -> Habit:
-        start_date = optional_date(data.get("start_date"), "La fecha inicial") or date.today()
+        start_date = optional_date(data.get("start_date"), "La fecha inicial") or local_today()
         habit = Habit(
             user_id=current_user_id(),
             name=required_text(data.get("name"), "El nombre", 120),
             frequency=data.get("frequency", "daily"),
+            estimated_minutes=estimated_minutes(data.get("estimated_minutes")),
             weekdays=HabitService._weekdays(data),
             start_date=start_date,
         )
@@ -45,6 +47,8 @@ class HabitService:
         habit.name = required_text(data.get("name"), "El nombre", 120)
         habit.frequency = data.get("frequency", "daily")
         habit.weekdays = HabitService._weekdays(data)
+        if "estimated_minutes" in data:
+            habit.estimated_minutes = estimated_minutes(data["estimated_minutes"])
         habit.start_date = (
             optional_date(data.get("start_date"), "La fecha inicial") or habit.start_date
         )
@@ -55,7 +59,7 @@ class HabitService:
     @staticmethod
     def check_in(habit: Habit, checkin_day: date | None = None) -> HabitCheckin:
         assert_owner(habit)
-        checkin_day = checkin_day or date.today()
+        checkin_day = checkin_day or local_today()
         existing = db.session.scalar(select(HabitCheckin).where(
             HabitCheckin.habit_id == habit.id, HabitCheckin.checkin_date == checkin_day,
         ))
@@ -66,7 +70,7 @@ class HabitService:
     @staticmethod
     def set_checkin(habit, checkin_day, completed, commit=True, today=None):
         assert_owner(habit)
-        if checkin_day > (today or date.today()) or not habit.scheduled_on(checkin_day):
+        if checkin_day > (today or local_today()) or not habit.scheduled_on(checkin_day):
             raise ValidationError("Solo puedes registrar días programados que ya ocurrieron.")
         checkin = db.session.scalar(select(HabitCheckin).where(
             HabitCheckin.habit_id == habit.id,

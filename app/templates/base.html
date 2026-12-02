@@ -87,7 +87,7 @@
 
     <!-- Contenido principal -->
     <main id="content" class="container py-4 py-md-5">
-      {% if config.get('D2_PREVIEW') %}<p class="field-hint mb-3" role="note">Prueba D2: cuenta y actividades sintéticas en una base temporal.</p>{% endif %}
+      {% if demo_clock is defined and demo_clock %}{% include 'demo/clock.html' %}{% endif %}
       <!-- Mensajes flash de Flask -->
       {% with messages = get_flashed_messages(with_categories=true) %}
         {% for category, message in messages %}

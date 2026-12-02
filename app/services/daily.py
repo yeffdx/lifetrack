@@ -1,14 +1,15 @@
-"""Adaptador de D2: junta lo existente sin cambiar la planificación."""
+"""Agenda, revisión y oportunidades del día de la cuenta."""
 from collections import Counter
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import aliased
 
+from app.analytics.availability import Candidate, detect_slots, history_signals, recommend
 from app.extensions import db
-from app.models import DailyReview, Habit, Task
+from app.models import DailyReview, Habit, HabitCheckin, Task
 from app.security import current_user_id, owned_or_404, owned_query
 from .habits import HabitService
 from .routine import RoutineService, optional_minutes, short_note
@@ -30,6 +31,16 @@ class DailyItem:
     source_done: bool
     original_date: date | None
     review: DailyReview | None
+    source_created_at: datetime
+    estimated_minutes: int | None
+    priority: str | None = None
+
+
+def _task_item(task, review=None):
+    return DailyItem(
+        "task", task.id, task.title, task.status == "completed", task.due_date,
+        review, task.created_at, task.estimated_minutes, task.priority,
+    )
 
 
 class DailyService:
@@ -49,33 +60,109 @@ class DailyService:
         }
 
     @staticmethod
-    def items(day):
-        today = RoutineService.local_now().date()
+    def items(day, today=None):
+        today = today or RoutineService.local_now().date()
         latest = DailyService.latest(DailyService.records(day, day))
-        reviewed_tasks = [
-            (Task.id == key[2]) & (Task.created_at == key[3])
-            for key in latest if key[1] == "task"
-        ]
-        conditions = [Task.due_date == day, *reviewed_tasks]
+        conditions = [Task.due_date == day]
+        if any(key[1] == "task" for key in latest):
+            reviewed = select(DailyReview.id).where(
+                DailyReview.user_id == Task.user_id, DailyReview.day == day,
+                DailyReview.kind == "task", DailyReview.source_id == Task.id,
+                DailyReview.source_created_at == Task.created_at,
+            )
+            conditions.append(reviewed.exists())
         if day == today:
             conditions.append((Task.due_date < day) & (Task.status == "pending"))
         tasks = db.session.scalars(owned_query(Task).where(or_(*conditions)).order_by(
             Task.due_date, Task.id
         ))
-        items = [DailyItem(
-            "task", task.id, task.title, task.status == "completed", task.due_date,
-            latest.get((day, "task", task.id, task.created_at)),
+        items = [_task_item(
+            task, latest.get((day, "task", task.id, task.created_at)),
         ) for task in tasks]
-        habits = db.session.scalars(owned_query(Habit).options(selectinload(Habit.checkins)))
-        for habit in habits:
+        checked_today = select(HabitCheckin.id).where(
+            HabitCheckin.habit_id == Habit.id, HabitCheckin.checkin_date == day,
+            HabitCheckin.completed.is_(True),
+        ).exists()
+        habits = db.session.execute(owned_query(Habit).add_columns(checked_today))
+        for habit, done in habits:
             review = latest.get((day, "habit", habit.id, habit.created_at))
             if (habit.active and habit.scheduled_on(day)) or review:
                 items.append(DailyItem(
                     "habit", habit.id, habit.name,
-                    any(c.checkin_date == day and c.completed for c in habit.checkins),
-                    day, review,
+                    done, day, review, habit.created_at, habit.estimated_minutes,
                 ))
         return items
+
+    @staticmethod
+    def _recent_observations(day):
+        # Proyectamos solo los indicadores; notas e historial de correcciones quedan en SQLite.
+        latest_ids = select(func.max(DailyReview.id)).where(
+            DailyReview.user_id == current_user_id(),
+            DailyReview.day.between(day - timedelta(days=27), day),
+        ).group_by(
+            DailyReview.day, DailyReview.kind, DailyReview.source_id, DailyReview.source_created_at
+        )
+        return db.session.execute(select(
+            DailyReview.kind, DailyReview.source_id, DailyReview.source_created_at,
+            DailyReview.day, DailyReview.title, DailyReview.status,
+            DailyReview.actual_minutes, DailyReview.outside_schedule,
+        ).where(DailyReview.id.in_(latest_ids)))
+
+    @staticmethod
+    def _deferred_tasks(day):
+        # Una fecha propuesta puede estar a más de 28 días. Respetamos la última
+        # decisión de cada tarea, aunque su revisión quede fuera de la ventana estadística.
+        later = aliased(DailyReview)
+        superseded = select(later.id).where(
+            later.user_id == DailyReview.user_id, later.kind == DailyReview.kind,
+            later.source_id == DailyReview.source_id,
+            later.source_created_at == DailyReview.source_created_at, later.day <= day,
+            or_(later.day > DailyReview.day,
+                (later.day == DailyReview.day) & (later.revision > DailyReview.revision)),
+        ).exists()
+        return set(db.session.execute(select(
+            DailyReview.source_id, DailyReview.source_created_at,
+        ).where(
+            DailyReview.user_id == current_user_id(), DailyReview.kind == "task",
+            DailyReview.day <= day, DailyReview.status == "rescheduled",
+            DailyReview.proposed_date > day, ~superseded,
+        )))
+
+    @staticmethod
+    def opportunities(day, routine, now, items, blocks, focus=None):
+        has_window, slots = detect_slots(day, routine, now, blocks)
+        estimates, insights = history_signals(DailyService._recent_observations(day), day)
+        if slots:
+            seen = {i.source_id for i in items if i.kind == "task"}
+            undated = db.session.scalars(owned_query(Task).where(
+                Task.due_date.is_(None), Task.status == "pending",
+            ))
+            pending = [*items, *(_task_item(task) for task in undated if task.id not in seen)]
+            deferred = DailyService._deferred_tasks(day)
+            candidates = []
+            for item in pending:
+                if item.review or item.source_done:
+                    continue
+                if item.kind == "task" and (item.source_id, item.source_created_at) in deferred:
+                    continue
+                key = (item.kind, item.source_id, item.source_created_at)
+                if item.estimated_minutes:
+                    duration, basis = item.estimated_minutes, "duración indicada por ti"
+                elif key in estimates:
+                    duration, count = estimates[key]
+                    basis = f"mediana de {count} duraciones registradas"
+                else:
+                    continue
+                candidates.append(Candidate(
+                    item.kind, item.source_id, item.title, duration, basis,
+                    item.original_date, item.priority,
+                ))
+            slots = recommend(
+                slots, candidates, day, focus.focus if focus else None,
+                (focus.rest_minutes or 0) if focus else 0,
+            )
+        return {"has_window": has_window, "slots": slots, "insights": insights,
+                "total_minutes": sum(slot["minutes"] for slot in slots)}
 
     @staticmethod
     def record(day, kind, source_id, data):

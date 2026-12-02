@@ -1,0 +1,26 @@
+{% set focus = preferences.focus|default('') or '' %}
+{% set rest = preferences.rest_minutes|default('') or '' %}
+<fieldset class="weekday-picker mb-3" aria-describedby="focus-help">
+  <legend class="form-label fw-semibold">¿Qué quieres priorizar en tus ratos libres?</legend>
+  <p class="field-hint mb-2" id="focus-help">Tu elección ayuda a ordenar las actividades que caben en tu horario. Puedes cambiarla en Mi cuenta.</p>
+  <div class="d-grid gap-2">
+    {% for value, label in focus_options.items() %}
+    <label class="border rounded px-3 m-0">
+      <input type="radio" name="focus" value="{{ value }}" {% if focus == value %}checked{% endif %}>
+      {{ label }}
+    </label>
+    {% endfor %}
+    <label class="border rounded px-3 m-0">
+      <input type="radio" name="focus" value="" {% if not focus %}checked{% endif %}>
+      Sin preferencia
+    </label>
+  </div>
+</fieldset>
+<label class="form-label" for="rest_minutes">Descanso al final de cada intervalo</label>
+<select class="form-select" name="rest_minutes" id="rest_minutes" aria-describedby="rest-help">
+  <option value="">Sin reserva indicada</option>
+  {% for minutes in rest_options %}
+  <option value="{{ minutes }}" {% if rest|string == minutes|string %}selected{% endif %}>{{ minutes }} minutos</option>
+  {% endfor %}
+</select>
+<p class="field-hint mb-3" id="rest-help">Las sugerencias dejan estos minutos libres para descansar.</p>

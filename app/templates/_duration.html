@@ -1,0 +1,10 @@
+<label class="form-label" for="estimated_minutes">Duración estimada <span class="text-muted">(opcional)</span></label>
+<div class="input-group duration-input">
+  <input class="form-control" id="estimated_minutes" name="estimated_minutes" type="number"
+         inputmode="numeric" min="1" max="1440" list="common-durations" aria-describedby="duration-unit"
+         value="{{ activity.estimated_minutes if activity is defined and activity.estimated_minutes else '' }}">
+  <span class="input-group-text" id="duration-unit">min</span>
+</div>
+<datalist id="common-durations">
+  {% for minutes in (5, 10, 15, 30, 45, 60) %}<option value="{{ minutes }}"></option>{% endfor %}
+</datalist>

@@ -8,6 +8,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.clock import local_today
 from app.extensions import Base
 
 
@@ -23,6 +24,9 @@ class Task(Base):
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
     title: Mapped[str] = mapped_column(String(160), nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
+    estimated_minutes: Mapped[int | None] = mapped_column(
+        Integer, CheckConstraint("estimated_minutes BETWEEN 1 AND 1440")
+    )
     priority: Mapped[str] = mapped_column(String(10), nullable=False, default="medium")
     status: Mapped[str] = mapped_column(String(10), nullable=False, default="pending")
     due_date: Mapped[date | None] = mapped_column(Date)
@@ -37,7 +41,7 @@ class Task(Base):
     def is_overdue(self) -> bool:
         return (
             self.status == "pending" and self.due_date is not None
-            and self.due_date < date.today()
+            and self.due_date < local_today()
         )
 
 
@@ -66,6 +70,9 @@ class Habit(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
+    estimated_minutes: Mapped[int | None] = mapped_column(
+        Integer, CheckConstraint("estimated_minutes BETWEEN 1 AND 1440")
+    )
     frequency: Mapped[str] = mapped_column(String(10), nullable=False, default="daily")
     # Monday=0 through Sunday=6. Empty means every day for daily habits.
     weekdays: Mapped[str] = mapped_column(String(20), nullable=False, default="")

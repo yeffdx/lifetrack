@@ -128,6 +128,30 @@ a:hover{color:var(--ink)}
 .item-type{font-size:.75rem;color:var(--muted)}
 .daily-item-actions{display:flex;flex-shrink:0;gap:.5rem;flex-wrap:wrap}
 .review-details summary{cursor:pointer;min-height:44px;padding:.5rem 0;font-weight:600}
+.free-time {scroll-margin-top:1rem}
+.time-total {font-size:.88rem;color:var(--accent)}
+.slot-list,.block-list {list-style:none;margin:.75rem 0;padding:0}
+.slot-list li {display:grid;gap:.4rem;border-top:1px solid var(--line);padding:.8rem 0}
+.slot-time {display:flex;align-items:baseline;gap:.7rem;font-variant-numeric:tabular-nums}
+.slot-time span {color:var(--muted);font-size:.85rem}
+.slot-activity {min-width:0;overflow-wrap:anywhere}
+.slot-activity a {display:block;width:fit-content;padding:.3rem 0;font-weight:600}
+.slot-activity .field-hint {margin:0}
+.quick-availability {margin:1rem 0 .75rem}
+.quick-availability legend {float:none;width:auto;font-size:1rem;font-weight:600}
+.quick-availability button {margin:0 .25rem .3rem 0}
+.block-editor {border-top:1px solid var(--line)}
+.block-form {display:grid;gap:.6rem;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
+.block-form label:first-of-type,.block-form button {grid-column:1 / -1}
+.block-form input,.block-form select {min-width:0;width:100%}
+.block-list li {display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.5rem 0}
+.routine-link {display:inline-flex;align-items:center;min-height:44px}
+.duration-input {max-width:12rem}
+@media(min-width:640px){
+  .slot-list li {grid-template-columns:minmax(12rem,1fr) 2fr;align-items:baseline}
+  .block-form {grid-template-columns:1.3fr 1fr 1fr auto}
+  .block-form label:first-of-type,.block-form button {grid-column:auto}
+}
 .history-list li{padding:1rem 0;border-top:1px solid var(--line)}
 .history-list p{margin:.3rem 0;overflow-wrap:anywhere}
 .week-layout{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem}

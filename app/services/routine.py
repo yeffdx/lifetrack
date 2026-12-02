@@ -1,7 +1,8 @@
-"""Contrato pequeño para que D1 pueda ampliar el perfil después."""
-from datetime import datetime, time, timezone
+"""Horario semanal y preferencias de la cuenta."""
+from datetime import datetime, time
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from app.clock import local_now
 from app.extensions import db
 from app.models import Routine
 from app.security import current_user_id
@@ -46,12 +47,7 @@ class RoutineService:
     def get():
         return db.session.get(Routine, current_user_id())
 
-    @staticmethod
-    def local_now(routine=None, now=None):
-        routine = routine if routine is not None else RoutineService.get()
-        instant = now or datetime.now(timezone.utc)
-        # Sin perfil usamos UTC y lo mostramos; no adivinamos la zona de la cuenta.
-        return instant.astimezone(ZoneInfo(routine.timezone_name if routine else "UTC"))
+    local_now = staticmethod(local_now)
 
     @staticmethod
     def save(data, step):
@@ -87,6 +83,7 @@ class RoutineService:
             if start and not selected:
                 raise ValidationError("Selecciona los días para esa franja.")
             routine.available_start, routine.available_end = start, end
+            routine.availability_confirmed = bool(start and data.get("availability_confirmed") == "on")
             routine.weekdays = ",".join(sorted(set(selected)))
             routine.usual_activities = short_note(data.get("usual_activities"))
             routine.personal_goal = short_note(data.get("personal_goal"))

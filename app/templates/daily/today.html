@@ -14,6 +14,7 @@
   <form method="get" class="date-picker"><label for="day">Consultar fecha</label><input class="form-control" id="day" name="day" type="date" value="{{ day }}" max="{{ today }}" required><button class="btn btn-outline-secondary">Ver</button></form>
   <span class="text-muted small">{{ routine.timezone_name if routine else 'UTC' }}</span>
 </div>
+{% if opportunities is not none %}{% include 'daily/_opportunities.html' %}{% endif %}
 <section id="checklist" class="surface mt-4" aria-labelledby="checklist-heading">
   <div class="section-heading"><h2 id="checklist-heading">Tu checklist</h2><span>{{ reviewed }} de {{ items|length }} revisadas</span></div>
   {% if items %}

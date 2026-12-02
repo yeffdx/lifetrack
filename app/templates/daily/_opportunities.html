@@ -1,0 +1,78 @@
+<section id="free-time" class="surface free-time mt-4" aria-labelledby="free-time-heading">
+  <div class="section-heading">
+    <h2 id="free-time-heading">Mis ratos libres</h2>
+    {% if opportunities.slots %}<strong class="time-total">{{ opportunities.total_minutes }} min disponibles</strong>{% endif %}
+  </div>
+  {% if opportunities.slots %}
+    <ul class="slot-list">
+    {% for slot in opportunities.slots %}
+      <li>
+        <div class="slot-time"><strong>{{ slot.start }} – {{ slot.end }}</strong><span>{{ slot.minutes }} min</span></div>
+        {% if slot.suggestion %}
+          {% set activity = slot.suggestion %}
+          <div class="slot-activity">
+            <span class="item-type">{{ 'Tarea sugerida' if activity.kind == 'task' else 'Hábito sugerido' }} · {{ activity.minutes }} min</span>
+            <a href="{{ url_for('tasks.edit', task_id=activity.source_id) if activity.kind == 'task' else url_for('habits.edit', habit_id=activity.source_id) }}">{{ activity.title }}</a>
+            <p class="field-hint">{{ activity.reason }}</p>
+          </div>
+        {% else %}
+          <p class="field-hint">Franja libre, sin actividad sugerida.</p>
+        {% endif %}
+      </li>
+    {% endfor %}
+    </ul>
+    {% if not opportunities.slots|selectattr('suggestion')|list %}
+      <p class="field-hint">Puedes indicar cuánto dura una <a href="{{ url_for('tasks.index') }}">tarea</a> o un <a href="{{ url_for('habits.index') }}">hábito</a> para encontrar una actividad que quepa.</p>
+    {% endif %}
+  {% elif opportunities.has_window %}
+    <p class="text-muted mt-2">Las franjas que indicaste ya pasaron o están cubiertas por compromisos o descansos.</p>
+  {% else %}
+    <p class="text-muted mt-2">Indica cuánto tiempo tienes ahora o elige una franja para hoy.</p>
+  {% endif %}
+
+  <form method="post" action="{{ url_for('daily.add_block') }}" class="quick-availability">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="day" value="{{ day }}">
+    <fieldset><legend class="form-label">Ahora tengo libre</legend>
+      {% for minutes in quick_minutes %}
+        <button name="quick_minutes" value="{{ minutes }}" class="btn btn-outline-secondary">{{ minutes }} min</button>
+      {% endfor %}
+    </fieldset>
+  </form>
+  <details class="review-details block-editor" {% if block_values is not none %}open{% endif %}>
+    <summary>Editar franjas de hoy{% if blocks %} ({{ blocks|length }}){% endif %}</summary>
+    {% if blocks %}
+      <ul class="block-list">
+      {% for block in blocks %}
+        {% set interval = block.start_time.strftime('%H:%M') ~ ' – ' ~ block.end_time.strftime('%H:%M') %}
+        <li><span>{{ block_kinds[block.kind] }} · {{ interval }}</span>
+          <form method="post" action="{{ url_for('daily.remove_block', block_id=block.id) }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-outline-secondary" aria-label="Quitar {{ block_kinds[block.kind] }} de {{ interval }}">Quitar</button>
+          </form>
+        </li>
+      {% endfor %}
+      </ul>
+    {% endif %}
+    {% set values = block_values or {} %}
+    <form method="post" action="{{ url_for('daily.add_block') }}" class="block-form">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="day" value="{{ day }}">
+      <label>Tipo de franja
+        <select class="form-select" name="kind">
+          {% for value, label in block_kinds.items() %}<option value="{{ value }}" {% if values.get('kind') == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Desde<input class="form-control" type="time" name="start_time" value="{{ values.get('start_time', '') }}" required></label>
+      <label>Hasta<input class="form-control" type="time" name="end_time" value="{{ values.get('end_time', '') }}" required></label>
+      <button class="btn btn-primary">Añadir franja</button>
+    </form>
+    <a class="routine-link" href="{{ url_for('daily.routine', step=2) }}">Ajustar mi franja habitual</a>
+  </details>
+  {% if opportunities.insights %}
+  <details class="review-details">
+    <summary>Qué muestran mis registros</summary>
+    <ul>{% for insight in opportunities.insights %}<li>{{ insight }}</li>{% endfor %}</ul>
+  </details>
+  {% endif %}
+</section>

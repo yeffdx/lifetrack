@@ -3,10 +3,15 @@ from flask import (
 )
 
 from app.csrf import require_csrf
-from app.services.auth import AuthService
+from app.services.auth import AuthService, FOCUS_OPTIONS, REST_OPTIONS
 from app.services.validation import ValidationError
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
+
+
+@auth_bp.context_processor
+def focus_options():
+    return {"focus_options": FOCUS_OPTIONS, "rest_options": REST_OPTIONS}
 
 
 def _start_session(user):
@@ -69,6 +74,18 @@ def account():
     if request.method == "POST":
         return _change_password()
     return render_template("auth/account.html")
+
+
+@auth_bp.post("/account/preferences")
+@require_csrf
+def save_preferences():
+    try:
+        AuthService.update_focus(g.user, request.form)
+    except ValidationError as exc:
+        flash(str(exc), "error")
+        return render_template("auth/account.html"), 400
+    flash("Preferencias de tiempo libre guardadas.", "success")
+    return redirect(url_for("auth.account", _anchor="enfoque"))
 
 
 @require_csrf

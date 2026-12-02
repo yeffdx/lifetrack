@@ -104,18 +104,16 @@
 
         {% if habits %}
           <ul class="plain-list">
-            {% for habit in habits if habit.active %}
+            {% for habit in habits %}
               <li>
                 {{ habit.name }}
                 <span>{{ 'diario' if habit.frequency == 'daily' else 'días elegidos' }}</span>
               </li>
-            {% else %}
-              <li class="text-muted">No hay hábitos activos.</li>
             {% endfor %}
           </ul>
         {% else %}
           <div class="empty-state">
-            <p>Registra un hábito para medir su constancia.</p>
+            <p>No hay hábitos activos.</p>
             <a href="{{ url_for('habits.index') }}">Crear hábito</a>
           </div>
         {% endif %}

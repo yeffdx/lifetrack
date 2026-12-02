@@ -7,8 +7,8 @@ from .csrf import init_csrf
 from .extensions import db
 
 
-def create_app(config_override: dict | None = None) -> Flask:
-    app = Flask(__name__)
+def create_app(config_override: dict | None = None, *, instance_path=None) -> Flask:
+    app = Flask(__name__, instance_path=instance_path)
     app.config.from_object(Config)
     if config_override:
         app.config.update(config_override)

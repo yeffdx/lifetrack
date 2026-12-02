@@ -1,9 +1,9 @@
 """Data transformations used by the dashboard and analysis screen."""
 from __future__ import annotations
 
-import numpy as np
 import pandas as pd
 
+from app.clock import account_zone
 from app.models import Goal, Habit, Task
 from .functional import habit_stats
 from .rules import build_facts, recommendations
@@ -20,25 +20,11 @@ def _task_frame(tasks: list[Task]) -> pd.DataFrame:
         return pd.DataFrame(columns=["id", "status", "created_at", "completed_at", "due_date"])
     for column in ("created_at", "completed_at", "due_date"):
         frame[column] = pd.to_datetime(frame[column], errors="coerce")
+    # Agrupar por fecha local evita contar una finalización nocturna al día siguiente.
+    frame["completed_at"] = (
+        frame["completed_at"].dt.tz_localize("UTC").dt.tz_convert(account_zone()).dt.tz_localize(None)
+    )
     return frame
-
-
-def dashboard_metrics(tasks: list[Task], habits: list[Habit], goals: list[Goal]) -> dict:
-    frame = _task_frame(tasks)
-    total = len(frame)
-    completed = int((frame["status"] == "completed").sum()) if total else 0
-    summaries = [habit_stats(habit) for habit in habits if habit.active]
-    return {
-        "pending_tasks": total - completed,
-        "completed_tasks": completed,
-        "task_completion": round((completed / total) * 100, 1) if total else None,
-        "active_habits": len(summaries),
-        "habit_completion": (
-            round(float(np.mean([stat["percent"] for stat in summaries])), 1)
-            if summaries else None
-        ),
-        "active_goals": sum(goal.status == "active" for goal in goals),
-    }
 
 
 def build_analysis(tasks: list[Task], habits: list[Habit], goals: list[Goal]) -> dict:

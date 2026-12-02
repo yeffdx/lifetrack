@@ -197,3 +197,32 @@ def test_daily_tables_upgrade_preserves_existing_accounts_and_tasks(tmp_path):
         assert db.session.execute(text("PRAGMA foreign_key_check")).all() == []
         db.session.remove()
         db.engine.dispose()
+
+
+def test_upgrade_requires_confirmation_of_old_routine_preference(tmp_path):
+    from app.models import Routine
+
+    path = tmp_path / "previous.sqlite3"
+    previous = create_app(config(path))
+    with previous.app_context():
+        db.session.remove()
+        db.engine.dispose()
+    with sqlite3.connect(path) as connection:
+        connection.executescript("""
+            ALTER TABLE routines DROP COLUMN availability_confirmed;
+            ALTER TABLE tasks DROP COLUMN estimated_minutes;
+            ALTER TABLE habits DROP COLUMN estimated_minutes;
+            INSERT INTO users(id,username,password_hash,session_version,created_at)
+            VALUES(7,'existing','fixture',1,'2026-01-01');
+            INSERT INTO routines(user_id,timezone_name,review_time,day_end,available_start,
+                                 available_end,weekdays,usual_activities,personal_goal,updated_at)
+            VALUES(7,'UTC','20:00','21:00','09:00','10:00','0','','','2026-01-01');
+        """)
+    upgraded = create_app(config(path))
+    with upgraded.app_context():
+        routine = db.session.get(Routine, 7)
+        assert routine.available_start.hour == 9 and not routine.availability_confirmed
+        assert db.session.execute(text("PRAGMA foreign_key_check")).all() == []
+        db.session.remove()
+        db.engine.dispose()
+    assert len(list(tmp_path.glob("*.backup-*"))) == 1

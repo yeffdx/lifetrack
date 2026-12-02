@@ -9,11 +9,16 @@ from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.extensions import db
-from app.models import Goal, Habit, LoginAttempt, Task, User
+from app.models import FocusPreference, Goal, Habit, LoginAttempt, Task, User
 from .validation import ValidationError
 
 DUMMY_HASH = generate_password_hash(secrets.token_urlsafe(32))
 LOGIN_WINDOW = timedelta(minutes=15)
+FOCUS_OPTIONS = {
+    "task": "Ponerme al día con mis tareas",
+    "habit": "Ser constante con mis hábitos",
+}
+REST_OPTIONS = (5, 10, 15)
 
 
 def validate_password(password):
@@ -23,6 +28,27 @@ def validate_password(password):
 
 
 class AuthService:
+    @staticmethod
+    def _set_focus(user, data):
+        focus = data.get("focus") or None
+        if focus is not None and focus not in FOCUS_OPTIONS:
+            raise ValidationError("Selecciona uno de los enfoques disponibles.")
+        rest = data.get("rest_minutes") or None
+        if rest is not None and rest not in {str(value) for value in REST_OPTIONS}:
+            raise ValidationError("Selecciona una duración de descanso de la lista.")
+        if focus is None and rest is None:
+            user.focus_preference = None
+            return
+        preference = user.focus_preference or FocusPreference()
+        preference.focus = focus
+        preference.rest_minutes = int(rest) if rest is not None else None
+        user.focus_preference = preference
+
+    @staticmethod
+    def update_focus(user, data):
+        AuthService._set_focus(user, data)
+        db.session.commit()
+
     @staticmethod
     def register(data):
         username = data.get("username", "").strip().lower()
@@ -36,6 +62,7 @@ class AuthService:
         user = User(
             username=username, password_hash=generate_password_hash(password)
         )
+        AuthService._set_focus(user, data)
         db.session.add(user)
         try:
             db.session.commit()

@@ -1,0 +1,15 @@
+<details class="surface mb-4">
+  <summary>Reloj de prueba · {{ demo_now.strftime('%d/%m/%Y %H:%M') }}</summary>
+  <p class="my-3">Esta cuenta contiene actividades de ejemplo. {% if demo_clock.instant_utc %}La hora está fijada.{% else %}Usas la hora real.{% endif %}</p>
+  <form method="post" action="{{ url_for('demo.set_clock') }}">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <label class="form-label" for="demo-time">Fecha y hora en {{ demo_now.tzinfo }}</label>
+    <input class="form-control" id="demo-time" type="datetime-local" name="local_time"
+           min="1900-01-01T00:00" max="2100-12-31T23:59" required
+           value="{{ demo_now.strftime('%Y-%m-%dT%H:%M') }}">
+    <div class="d-flex gap-2 flex-wrap mt-3">
+      <button type="submit" class="btn btn-primary">Fijar fecha y hora</button>
+      {% if demo_clock.instant_utc %}<button type="submit" name="action" value="reset" formnovalidate class="btn btn-outline-secondary">Usar hora real</button>{% endif %}
+    </div>
+  </form>
+</details>

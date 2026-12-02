@@ -1,6 +1,4 @@
-import plotly.graph_objects as go
 from flask import Blueprint, render_template
-from plotly.offline import get_plotlyjs_version
 from sqlalchemy.orm import selectinload
 
 from app.analytics import build_analysis
@@ -11,7 +9,7 @@ from app.security import owned_query
 analysis_bp = Blueprint("analysis", __name__)
 
 
-def _chart(figure: go.Figure) -> str:
+def _chart(figure) -> str:
     figure.update_layout(
         template="plotly_white", margin=dict(l=35, r=20, t=40, b=35), height=290,
         colorway=["#33869a", "#b8792a", "#9970d3", "#bc6479"],
@@ -24,6 +22,8 @@ def _chart(figure: go.Figure) -> str:
 def _series_chart(rows, x_key, y_key, name, line=False):
     if not rows:
         return ""
+    import plotly.graph_objects as go
+
     values = {
         "x": [row[x_key] for row in rows],
         "y": [row[y_key] for row in rows], "name": name,
@@ -68,14 +68,21 @@ def index():
             analysis["habits"], "name", "percent", "Cumplimiento (%)"
         ),
     }
-    goal_figure = go.Figure()
-    for goal in analysis["goals"]:
-        goal_figure.add_trace(go.Scatter(
+    charts["goals"] = ""
+    if analysis["goals"]:
+        import plotly.graph_objects as go
+
+        goal_figure = go.Figure([go.Scatter(
             x=goal["dates"], y=goal["values"], mode="lines+markers",
             name=f"{goal['name']} ({goal['unit']})",
-        ))
-    charts["goals"] = _chart(goal_figure) if analysis["goals"] else ""
+        ) for goal in analysis["goals"]])
+        charts["goals"] = _chart(goal_figure)
+    plotly_url = None
+    if any(charts.values()):
+        from plotly.offline import get_plotlyjs_version
+
+        plotly_url = f"https://cdn.plot.ly/plotly-{get_plotlyjs_version()}.min.js"
     return render_template(
         "analysis.html", analysis=analysis, charts=charts,
-        plotly_url=f"https://cdn.plot.ly/plotly-{get_plotlyjs_version()}.min.js",
+        plotly_url=plotly_url,
     )

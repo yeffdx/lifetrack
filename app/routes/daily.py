@@ -1,18 +1,18 @@
 from datetime import date, timedelta
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, flash, g, redirect, render_template, request, url_for
 
 from app.csrf import require_csrf
 from app.extensions import db
 from app.services.daily import DailyService, REASONS, STATUSES
 from app.services.routine import RoutineService, WEEKDAYS
+from app.services.schedule import BLOCK_KINDS, QUICK_MINUTES, ScheduleService
 from app.services.validation import ValidationError
 
 daily_bp = Blueprint("daily", __name__)
 
 
-def selected_day():
-    today = RoutineService.local_now().date()
+def selected_day(today):
     try:
         day = date.fromisoformat(request.args.get("day", today.isoformat()))
         if not 1900 <= day.year <= 2100 or day > today:
@@ -24,27 +24,57 @@ def selected_day():
 
 @daily_bp.get("/today")
 def today():
+    routine = RoutineService.get()
+    now = RoutineService.local_now(routine)
     try:
-        day = selected_day()
+        day = selected_day(now.date())
     except ValidationError as exc:
         flash(str(exc), "error")
         return redirect(url_for("daily.today"))
-    routine = RoutineService.get()
-    now = RoutineService.local_now(routine)
-    items = DailyService.items(day)
+    return render_day(day, routine, now)
+
+
+def render_day(day, routine, now, block_values=None):
+    items = DailyService.items(day, today=now.date())
+    blocks = ScheduleService.for_day(day) if day == now.date() else []
+    opportunities = DailyService.opportunities(
+        day, routine, now, items, blocks, focus=g.user.focus_preference
+    ) if day == now.date() else None
     reviewed = sum(item.review is not None for item in items)
     return render_template(
         "daily/today.html", day=day, today=now.date(), items=items, routine=routine,
         reminder=bool(routine and now.time() >= routine.review_time and reviewed < len(items)),
-        reviewed=reviewed,
+        reviewed=reviewed, opportunities=opportunities, blocks=blocks,
+        block_kinds=BLOCK_KINDS, quick_minutes=QUICK_MINUTES, block_values=block_values,
     )
+
+
+@daily_bp.post("/today/blocks")
+@require_csrf
+def add_block():
+    routine = RoutineService.get()
+    now = RoutineService.local_now(routine)
+    try:
+        ScheduleService.add(request.form, now)
+    except ValidationError as exc:
+        flash(str(exc), "error")
+        return render_day(now.date(), routine, now, block_values=request.form), 400
+    return redirect(url_for("daily.today", _anchor="free-time"))
+
+
+@daily_bp.post("/today/blocks/<int:block_id>/delete")
+@require_csrf
+def remove_block(block_id):
+    ScheduleService.remove(block_id)
+    return redirect(url_for("daily.today", _anchor="free-time"))
 
 
 @daily_bp.get("/routine")
 def routine():
-    step = 2 if request.args.get("step") == "2" and RoutineService.get() else 1
+    profile = RoutineService.get()
+    step = 2 if request.args.get("step") == "2" and profile else 1
     return render_template(
-        "daily/routine.html", step=step, routine=RoutineService.get(),
+        "daily/routine.html", step=step, routine=profile,
         values=None, weekdays=WEEKDAYS, has_errors=False,
     )
 
@@ -124,14 +154,15 @@ def save_review(day, kind, source_id):
 
 @daily_bp.get("/week")
 def week():
+    today = RoutineService.local_now().date()
     try:
-        day = selected_day()
+        day = selected_day(today)
     except ValidationError as exc:
         flash(str(exc), "error")
         return redirect(url_for("daily.week"))
     start = day - timedelta(days=day.weekday())
     return render_template(
         "daily/week.html", summary=DailyService.week(start), reasons=REASONS,
-        statuses=STATUSES, today=RoutineService.local_now().date(),
+        statuses=STATUSES, today=today,
         previous=start - timedelta(days=7), following=start + timedelta(days=7),
     )
