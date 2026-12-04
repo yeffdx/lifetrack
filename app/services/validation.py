@@ -8,7 +8,7 @@ class ValidationError(ValueError):
 def required_text(value: str | None, field: str, limit: int) -> str:
     value = (value or "").strip()
     if not value:
-        raise ValidationError(f"{field} es obligatorio.")
+        raise ValidationError(f"Completa {field[0].lower()}{field[1:]}.")
     if len(value) > limit:
         raise ValidationError(f"{field} supera el máximo de {limit} caracteres.")
     return value

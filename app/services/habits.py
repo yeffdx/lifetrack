@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 from sqlalchemy import select
 
@@ -27,8 +27,15 @@ class HabitService:
         return ",".join(values) if frequency == "weekdays" else ""
 
     @staticmethod
+    def _start_date(value: str | None, default: date) -> date:
+        start = optional_date(value, "La fecha inicial") or default
+        if start < local_today() - timedelta(days=3650):
+            raise ValidationError("La fecha inicial no puede ser de hace más de 10 años.")
+        return start
+
+    @staticmethod
     def create(data: dict) -> Habit:
-        start_date = optional_date(data.get("start_date"), "La fecha inicial") or local_today()
+        start_date = HabitService._start_date(data.get("start_date"), local_today())
         habit = Habit(
             user_id=current_user_id(),
             name=required_text(data.get("name"), "El nombre", 120),
@@ -49,9 +56,7 @@ class HabitService:
         habit.weekdays = HabitService._weekdays(data)
         if "estimated_minutes" in data:
             habit.estimated_minutes = estimated_minutes(data["estimated_minutes"])
-        habit.start_date = (
-            optional_date(data.get("start_date"), "La fecha inicial") or habit.start_date
-        )
+        habit.start_date = HabitService._start_date(data.get("start_date"), habit.start_date)
         habit.active = data.get("active") == "on"
         db.session.commit()
         return habit
