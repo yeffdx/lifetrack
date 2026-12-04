@@ -59,3 +59,20 @@ def test_dashboard_and_analysis_are_based_on_persisted_entities(app):
         assert metrics["active_habits"] == 1
         assert analysis["task_completion"]
         assert analysis["habits"][0]["name"] == "Caminar"
+
+
+@pytest.mark.parametrize("value", ["nan", "inf", "-inf"])
+def test_goal_rejects_non_finite_numbers(app, value):
+    with app.test_request_context(), pytest.raises(ValidationError):
+        GoalService.create({"title": "Meta", "unit": "kg", "initial_value": value, "target_value": "5"})
+
+
+def test_goal_progress_rejects_invalid_value_and_future_date(app):
+    with app.test_request_context():
+        goal = GoalService.create({"title": "Meta", "unit": "kg", "initial_value": "0", "target_value": "5"})
+        with pytest.raises(ValidationError):
+            GoalService.update_progress(goal, "nan")
+        future = (date.today() + timedelta(days=2)).isoformat()
+        with pytest.raises(ValidationError):
+            GoalService.update_progress(goal, "3", future)
+        assert goal.current_value == 0

@@ -1,3 +1,5 @@
+import math
+
 from app.clock import local_today
 from app.extensions import db
 from app.models import Goal, GoalUpdate
@@ -9,9 +11,12 @@ class GoalService:
     @staticmethod
     def _number(value: str | float | None, field: str) -> float:
         try:
-            return float(value)
+            number = float(value)
         except (TypeError, ValueError) as exc:
             raise ValidationError(f"{field} debe ser numérico.") from exc
+        if not math.isfinite(number):
+            raise ValidationError(f"{field} debe ser un número válido.")
+        return number
 
     @staticmethod
     def create(data: dict) -> Goal:
@@ -40,6 +45,8 @@ class GoalService:
         recorded = optional_date(recorded_at, "La fecha de actualización") or local_today()
         if recorded < goal.start_date:
             raise ValidationError("La actualización no puede ser anterior al inicio del objetivo.")
+        if recorded > local_today():
+            raise ValidationError("La actualización no puede tener una fecha futura.")
         goal.current_value = number
         if goal.reached_target:
             goal.status = "completed"
